@@ -1,0 +1,277 @@
+"""Versioned project manifest validation for Shanara AI Studio."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+MANIFEST_SCHEMA_VERSION = 1
+VALID_RESOLUTIONS = {"720p", "1080p"}
+VALID_ASPECT_RATIOS = {"16:9", "9:16", "1:1", "4:3"}
+VALID_ASSET_TYPES = {"character", "audio", "background", "music", "prop"}
+VALID_ENTITY_TYPES = {"character", "prop"}
+VALID_TRANSITIONS = {"cut", "fade", "dissolve"}
+
+
+class ManifestValidationError(ValueError):
+    """Raised when a manifest contains validation errors."""
+
+    def __init__(self, errors: list[str]):
+        self.errors = errors
+        super().__init__("; ".join(errors))
+
+
+def _is_int(value: Any, *, allow_bool: bool = False) -> bool:
+    return isinstance(value, int) and (allow_bool or not isinstance(value, bool))
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _path(parts: list[str]) -> str:
+    return ".".join(parts) if parts else "manifest"
+
+
+def validate_manifest(manifest: Any) -> list[str]:
+    """Return a list of validation errors for a manifest."""
+    errors: list[str] = []
+
+    if not isinstance(manifest, dict):
+        return ["manifest must be a JSON object"]
+
+    if manifest.get("schemaVersion") != MANIFEST_SCHEMA_VERSION:
+        errors.append("schemaVersion must be 1")
+
+    project_id = manifest.get("projectId")
+    if not isinstance(project_id, str) or not project_id.strip():
+        errors.append("projectId must be a non-empty string")
+
+    title = manifest.get("title")
+    if not isinstance(title, str) or not title.strip():
+        errors.append("title must be a non-empty string")
+
+    settings = manifest.get("settings")
+    if not isinstance(settings, dict):
+        errors.append("settings must be an object")
+    else:
+        resolution = settings.get("resolution")
+        if resolution not in VALID_RESOLUTIONS:
+            errors.append("settings.resolution must be one of: 720p, 1080p")
+        fps = settings.get("fps")
+        if not _is_int(fps) or not 1 <= fps <= 60:
+            errors.append("settings.fps must be an integer from 1 to 60")
+        aspect_ratio = settings.get("aspectRatio")
+        if aspect_ratio not in VALID_ASPECT_RATIOS:
+            errors.append("settings.aspectRatio must be a supported aspect ratio")
+
+    assets = manifest.get("assets")
+    if not isinstance(assets, list):
+        errors.append("assets must be an array")
+    else:
+        for index, asset in enumerate(assets):
+            prefix = f"assets[{index}]"
+            if not isinstance(asset, dict):
+                errors.append(f"{prefix} must be an object")
+                continue
+            if not isinstance(asset.get("id"), str) or not asset["id"].strip():
+                errors.append(f"{prefix}.id must be a non-empty string")
+            if asset.get("type") not in VALID_ASSET_TYPES:
+                errors.append(f"{prefix}.type must be a valid asset type")
+            if not isinstance(asset.get("uri"), str) or not asset["uri"].strip():
+                errors.append(f"{prefix}.uri must be a non-empty string")
+            if not isinstance(asset.get("hash"), str):
+                errors.append(f"{prefix}.hash must be a string")
+            if not _is_int(asset.get("size")) or asset["size"] < 0:
+                errors.append(f"{prefix}.size must be a non-negative integer")
+            license_info = asset.get("license")
+            if license_info is not None:
+                if not isinstance(license_info, dict):
+                    errors.append(f"{prefix}.license must be an object")
+                else:
+                    if not isinstance(license_info.get("source"), str):
+                        errors.append(f"{prefix}.license.source must be a string")
+                    if not isinstance(license_info.get("licenseType"), str):
+                        errors.append(f"{prefix}.license.licenseType must be a string")
+                    if not isinstance(license_info.get("attribution"), str):
+                        errors.append(f"{prefix}.license.attribution must be a string")
+                    if not isinstance(license_info.get("commercialUse"), bool):
+                        errors.append(f"{prefix}.license.commercialUse must be a boolean")
+
+    scenes = manifest.get("scenes")
+    if not isinstance(scenes, list):
+        errors.append("scenes must be an array")
+    else:
+        for scene_index, scene in enumerate(scenes):
+            prefix = f"scenes[{scene_index}]"
+            if not isinstance(scene, dict):
+                errors.append(f"{prefix} must be an object")
+                continue
+            if not isinstance(scene.get("id"), str) or not scene["id"].strip():
+                errors.append(f"{prefix}.id must be a non-empty string")
+            duration = scene.get("durationMs")
+            if not _is_int(duration) or duration <= 0:
+                errors.append(f"{prefix}.durationMs must be a positive integer")
+            if scene.get("backgroundAssetId") is not None and not isinstance(scene["backgroundAssetId"], str):
+                errors.append(f"{prefix}.backgroundAssetId must be a string or null")
+            if not isinstance(scene.get("lightingPreset"), str):
+                errors.append(f"{prefix}.lightingPreset must be a string")
+
+            camera = scene.get("camera")
+            if not isinstance(camera, dict):
+                errors.append(f"{prefix}.camera must be an object")
+            else:
+                if not isinstance(camera.get("preset"), str):
+                    errors.append(f"{prefix}.camera.preset must be a string")
+                for key in ("position", "target"):
+                    value = camera.get(key)
+                    if not isinstance(value, list) or len(value) != 3 or not all(_is_number(v) for v in value):
+                        errors.append(f"{prefix}.camera.{key} must be a list of 3 numbers")
+
+            entities = scene.get("entities")
+            if not isinstance(entities, list):
+                errors.append(f"{prefix}.entities must be an array")
+            else:
+                for entity_index, entity in enumerate(entities):
+                    eprefix = f"{prefix}.entities[{entity_index}]"
+                    if not isinstance(entity, dict):
+                        errors.append(f"{eprefix} must be an object")
+                        continue
+                    if not isinstance(entity.get("id"), str) or not entity["id"].strip():
+                        errors.append(f"{eprefix}.id must be a non-empty string")
+                    if entity.get("type") not in VALID_ENTITY_TYPES:
+                        errors.append(f"{eprefix}.type must be a valid entity type")
+                    if not isinstance(entity.get("assetId"), str) or not entity["assetId"].strip():
+                        errors.append(f"{eprefix}.assetId must be a non-empty string")
+                    transform = entity.get("transform")
+                    if not isinstance(transform, dict):
+                        errors.append(f"{eprefix}.transform must be an object")
+                    else:
+                        for key in ("position", "rotation"):
+                            value = transform.get(key)
+                            if not isinstance(value, list) or len(value) != 3 or not all(_is_number(v) for v in value):
+                                errors.append(f"{eprefix}.transform.{key} must be a list of 3 numbers")
+                        scale = transform.get("scale")
+                        if not _is_number(scale) or scale <= 0:
+                            errors.append(f"{eprefix}.transform.scale must be a positive number")
+                    if not isinstance(entity.get("animationClip"), str) or not entity["animationClip"].strip():
+                        errors.append(f"{eprefix}.animationClip must be a non-empty string")
+                    if not isinstance(entity.get("expressionTrack"), list):
+                        errors.append(f"{eprefix}.expressionTrack must be an array")
+                    voice_track = entity.get("voiceTrack")
+                    if voice_track is not None:
+                        if not isinstance(voice_track, dict):
+                            errors.append(f"{eprefix}.voiceTrack must be an object")
+                        else:
+                            if not isinstance(voice_track.get("audioAssetId"), str) or not voice_track["audioAssetId"].strip():
+                                errors.append(f"{eprefix}.voiceTrack.audioAssetId must be a non-empty string")
+                            if not _is_int(voice_track.get("startMs")) or voice_track["startMs"] < 0:
+                                errors.append(f"{eprefix}.voiceTrack.startMs must be a non-negative integer")
+                    lip_sync_track = entity.get("lipSyncTrack")
+                    if lip_sync_track is not None:
+                        if not isinstance(lip_sync_track, dict):
+                            errors.append(f"{eprefix}.lipSyncTrack must be an object")
+                        elif not isinstance(lip_sync_track.get("visemeAssetId"), str) or not lip_sync_track["visemeAssetId"].strip():
+                            errors.append(f"{eprefix}.lipSyncTrack.visemeAssetId must be a non-empty string")
+
+            audio_tracks = scene.get("audioTracks")
+            if not isinstance(audio_tracks, list):
+                errors.append(f"{prefix}.audioTracks must be an array")
+            else:
+                for track_index, track in enumerate(audio_tracks):
+                    tprefix = f"{prefix}.audioTracks[{track_index}]"
+                    if not isinstance(track, dict):
+                        errors.append(f"{tprefix} must be an object")
+                        continue
+                    if not isinstance(track.get("assetId"), str) or not track["assetId"].strip():
+                        errors.append(f"{tprefix}.assetId must be a non-empty string")
+                    if not _is_int(track.get("startMs")) or track["startMs"] < 0:
+                        errors.append(f"{tprefix}.startMs must be a non-negative integer")
+                    if not _is_number(track.get("volume")) or not 0 <= track["volume"] <= 1:
+                        errors.append(f"{tprefix}.volume must be a number from 0 to 1")
+                    for key in ("fadeInMs", "fadeOutMs"):
+                        if not _is_int(track.get(key)) or track[key] < 0:
+                            errors.append(f"{tprefix}.{key} must be a non-negative integer")
+
+            text_tracks = scene.get("textTracks")
+            if not isinstance(text_tracks, list):
+                errors.append(f"{prefix}.textTracks must be an array")
+            else:
+                for track_index, track in enumerate(text_tracks):
+                    tprefix = f"{prefix}.textTracks[{track_index}]"
+                    if not isinstance(track, dict):
+                        errors.append(f"{tprefix} must be an object")
+                        continue
+                    if not isinstance(track.get("id"), str) or not track["id"].strip():
+                        errors.append(f"{tprefix}.id must be a non-empty string")
+                    if not isinstance(track.get("text"), str):
+                        errors.append(f"{tprefix}.text must be a string")
+                    if not _is_int(track.get("startMs")) or track["startMs"] < 0:
+                        errors.append(f"{tprefix}.startMs must be a non-negative integer")
+                    end_ms = track.get("endMs")
+                    if not _is_int(end_ms) or end_ms <= track.get("startMs", 0):
+                        errors.append(f"{tprefix}.endMs must be greater than startMs")
+                    if not isinstance(track.get("position"), str):
+                        errors.append(f"{tprefix}.position must be a string")
+                    if not isinstance(track.get("style"), str):
+                        errors.append(f"{tprefix}.style must be a string")
+
+            transition = scene.get("transitionOut")
+            if not isinstance(transition, dict):
+                errors.append(f"{prefix}.transitionOut must be an object")
+            else:
+                if transition.get("type") not in VALID_TRANSITIONS:
+                    errors.append(f"{prefix}.transitionOut.type must be a valid transition")
+                if not _is_int(transition.get("durationMs")) or transition["durationMs"] < 0:
+                    errors.append(f"{prefix}.transitionOut.durationMs must be a non-negative integer")
+
+    timeline = manifest.get("timeline")
+    if not isinstance(timeline, dict):
+        errors.append("timeline must be an object")
+    else:
+        scene_order = timeline.get("sceneOrder")
+        if not isinstance(scene_order, list) or not all(isinstance(item, str) and item.strip() for item in scene_order):
+            errors.append("timeline.sceneOrder must be an array of non-empty strings")
+        if not isinstance(timeline.get("transitions"), list):
+            errors.append("timeline.transitions must be an array")
+
+    return errors
+
+
+def validate_manifest_or_raise(manifest: Any) -> None:
+    errors = validate_manifest(manifest)
+    if errors:
+        raise ManifestValidationError(errors)
+
+
+def validate_manifest_file(path: str | Path) -> list[str]:
+    try:
+        with Path(path).open("r", encoding="utf-8") as file:
+            data = json.load(file)
+    except (OSError, json.JSONDecodeError) as exc:
+        return [f"unable to read manifest: {exc}"]
+    return validate_manifest(data)
+
+
+def migrate_manifest(manifest: Any) -> dict:
+    if not isinstance(manifest, dict):
+        raise ManifestValidationError(["manifest must be a JSON object"])
+    version = manifest.get("schemaVersion")
+    if version == MANIFEST_SCHEMA_VERSION:
+        return manifest
+    raise ManifestValidationError([f"unsupported manifest schema version: {version}"])
+
+
+if __name__ == "__main__":
+    import sys
+
+    if len(sys.argv) != 2:
+        print("usage: python manifest.py <manifest.json>")
+        raise SystemExit(2)
+    file_errors = validate_manifest_file(sys.argv[1])
+    if file_errors:
+        print("\n".join(file_errors))
+        raise SystemExit(1)
+    print("manifest is valid")
+

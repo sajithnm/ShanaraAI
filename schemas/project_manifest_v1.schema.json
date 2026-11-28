@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shanara.ai/schemas/project_manifest_v1.schema.json",
+  "title": "Shanara Project Manifest v1",
+  "type": "object",
+  "required": ["schemaVersion", "projectId", "title", "settings", "assets", "scenes", "timeline"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "projectId": { "type": "string", "minLength": 1 },
+    "title": { "type": "string", "minLength": 1 },
+    "settings": {
+      "type": "object",
+      "required": ["resolution", "fps", "aspectRatio"],
+      "properties": {
+        "resolution": { "enum": ["720p", "1080p"] },
+        "fps": { "type": "integer", "minimum": 1, "maximum": 60 },
+        "aspectRatio": { "enum": ["16:9", "9:16", "1:1", "4:3"] }
+      }
+    },
+    "assets": { "type": "array" },
+    "scenes": { "type": "array" },
+    "timeline": { "type": "object" }
+  }
+}

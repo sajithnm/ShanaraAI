@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "projectId": "project-1",
+  "title": "Milestone 1 Demo",
+  "settings": {
+    "resolution": "1080p",
+    "fps": 30,
+    "aspectRatio": "16:9"
+  },
+  "assets": [
+    {
+      "id": "asset-character-1",
+      "type": "character",
+      "uri": "characters/demo.glb",
+      "hash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "size": 1024,
+      "license": {
+        "source": "local",
+        "licenseType": "CC0",
+        "attribution": "none",
+        "commercialUse": true
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "scene-1",
+      "durationMs": 5000,
+      "backgroundAssetId": null,
+      "lightingPreset": "studio",
+      "camera": {
+        "preset": "medium",
+        "position": [0, 0, 5],
+        "target": [0, 0, 0]
+      },
+      "entities": [
+        {
+          "id": "entity-1",
+          "type": "character",
+          "assetId": "asset-character-1",
+          "transform": {
+            "position": [0, 0, 0],
+            "rotation": [0, 0, 0],
+            "scale": 1
+          },
+          "animationClip": "idle",
+          "expressionTrack": [],
+          "voiceTrack": {
+            "audioAssetId": "asset-audio-1",
+            "startMs": 0
+          },
+          "lipSyncTrack": {
+            "visemeAssetId": "asset-viseme-1"
+          }
+        }
+      ],
+      "audioTracks": [
+        {
+          "assetId": "asset-music-1",
+          "startMs": 0,
+          "volume": 0.8,
+          "fadeInMs": 100,
+          "fadeOutMs": 100
+        }
+      ],
+      "textTracks": [
+        {
+          "id": "subtitle-1",
+          "text": "Hello",
+          "startMs": 0,
+          "endMs": 2000,
+          "position": "bottom",
+          "style": "subtitle"
+        }
+      ],
+      "transitionOut": {
+        "type": "cut",
+        "durationMs": 0
+      }
+    }
+  ],
+  "timeline": {
+    "sceneOrder": ["scene-1"],
+    "transitions": []
+  }
+}

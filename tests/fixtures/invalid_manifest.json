@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 2,
+  "projectId": "",
+  "title": "",
+  "settings": {
+    "resolution": "4k",
+    "fps": 0,
+    "aspectRatio": "21:9"
+  },
+  "assets": [
+    {
+      "id": "",
+      "type": "unknown",
+      "uri": "",
+      "hash": 123,
+      "size": -1
+    }
+  ],
+  "scenes": [
+    {
+      "id": "",
+      "durationMs": 0,
+      "lightingPreset": "",
+      "camera": {
+        "preset": "",
+        "position": [0, 0],
+        "target": "bad"
+      },
+      "entities": [
+        {
+          "id": "",
+          "type": "unknown",
+          "assetId": "",
+          "transform": {
+            "position": [0],
+            "rotation": [0, 0, 0],
+            "scale": 0
+          },
+          "animationClip": "",
+          "expressionTrack": "bad",
+          "voiceTrack": {
+            "audioAssetId": "",
+            "startMs": -1
+          }
+        }
+      ],
+      "audioTracks": [
+        {
+          "assetId": "",
+          "startMs": -1,
+          "volume": 2,
+          "fadeInMs": -1,
+          "fadeOutMs": -1
+        }
+      ],
+      "textTracks": [
+        {
+          "id": "",
+          "text": 123,
+          "startMs": -1,
+          "endMs": 0,
+          "position": "",
+          "style": ""
+        }
+      ],
+      "transitionOut": {
+        "type": "wipe",
+        "durationMs": -1
+      }
+    }
+  ],
+  "timeline": {
+    "sceneOrder": [""],
+    "transitions": "bad"
+  }
+}
