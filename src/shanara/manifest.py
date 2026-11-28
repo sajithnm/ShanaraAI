@@ -13,9 +13,11 @@ VALID_ASPECT_RATIOS = {"16:9", "9:16", "1:1", "4:3"}
 VALID_ASSET_TYPES = {
     "character",
     "audio",
+    "animation",
     "background",
     "music",
     "prop",
+    "subtitle",
     "voice",
     "sfx",
 }
@@ -172,8 +174,14 @@ def validate_manifest(manifest: Any) -> list[str]:
                     _optional_nonempty_string(entity.get("name"), f"{eprefix}.name", errors)
                     if entity.get("type") not in VALID_ENTITY_TYPES:
                         errors.append(f"{eprefix}.type must be a valid entity type")
-                    if not isinstance(entity.get("assetId"), str) or not entity["assetId"].strip():
-                        errors.append(f"{eprefix}.assetId must be a non-empty string")
+                    asset_id = entity.get("assetId")
+                    character_id = entity.get("characterId")
+                    if asset_id is not None and (not isinstance(asset_id, str) or not asset_id.strip()):
+                        errors.append(f"{eprefix}.assetId must be a non-empty string or null")
+                    if character_id is not None and (not isinstance(character_id, str) or not character_id.strip()):
+                        errors.append(f"{eprefix}.characterId must be a non-empty string or null")
+                    if (asset_id is None or (isinstance(asset_id, str) and not asset_id.strip())) and (character_id is None or (isinstance(character_id, str) and not character_id.strip())):
+                        errors.append(f"{eprefix} must include assetId or characterId")
                     _optional_nonempty_string(entity.get("action"), f"{eprefix}.action", errors)
                     transform = entity.get("transform")
                     if not isinstance(transform, dict):
@@ -479,3 +487,241 @@ if __name__ == "__main__":
         raise SystemExit(1)
     print("manifest is valid")
 
+
+
+def get_referenced_asset_ids(manifest: Any) -> set[str]:
+    """Return asset IDs referenced by a manifest."""
+    references: set[str] = set()
+    if not isinstance(manifest, dict):
+        return references
+
+    for scene in manifest.get("scenes", []):
+        if not isinstance(scene, dict):
+            continue
+        background = scene.get("backgroundAssetId")
+        if isinstance(background, str) and background.strip():
+            references.add(background)
+        for entity in scene.get("entities", []):
+            if not isinstance(entity, dict):
+                continue
+            asset_id = entity.get("assetId")
+            if isinstance(asset_id, str) and asset_id.strip():
+                references.add(asset_id)
+            voice_track = entity.get("voiceTrack")
+            if isinstance(voice_track, dict):
+                audio_asset_id = voice_track.get("audioAssetId")
+                if isinstance(audio_asset_id, str) and audio_asset_id.strip():
+                    references.add(audio_asset_id)
+            lip_sync_track = entity.get("lipSyncTrack")
+            if isinstance(lip_sync_track, dict):
+                viseme_asset_id = lip_sync_track.get("visemeAssetId")
+                if isinstance(viseme_asset_id, str) and viseme_asset_id.strip():
+                    references.add(viseme_asset_id)
+        for track in scene.get("audioTracks", []):
+            if isinstance(track, dict):
+                asset_id = track.get("assetId")
+                if isinstance(asset_id, str) and asset_id.strip():
+                    references.add(asset_id)
+        for track in scene.get("textTracks", []):
+            if isinstance(track, dict):
+                asset_id = track.get("assetId")
+                if isinstance(asset_id, str) and asset_id.strip():
+                    references.add(asset_id)
+    return references
+
+
+def get_referenced_character_ids(manifest: Any) -> set[str]:
+    """Return character-library IDs referenced by a manifest."""
+    references: set[str] = set()
+    if not isinstance(manifest, dict):
+        return references
+    for scene in manifest.get("scenes", []):
+        if not isinstance(scene, dict):
+            continue
+        for entity in scene.get("entities", []):
+            if isinstance(entity, dict):
+                character_id = entity.get("characterId")
+                if isinstance(character_id, str) and character_id.strip():
+                    references.add(character_id)
+    return references
+
+
+def get_referenced_animation_clip_ids(manifest: Any) -> set[str]:
+    """Return animation clip IDs referenced by movement tracks."""
+    references: set[str] = set()
+    if not isinstance(manifest, dict):
+        return references
+    for scene in manifest.get("scenes", []):
+        if not isinstance(scene, dict):
+            continue
+        for entity in scene.get("entities", []):
+            if not isinstance(entity, dict):
+                continue
+            for keyframe in entity.get("movementTrack", []):
+                if isinstance(keyframe, dict):
+                    clip_id = keyframe.get("clipId")
+                    if isinstance(clip_id, str) and clip_id.strip():
+                        references.add(clip_id)
+    return references
+
+
+def validate_asset_references(
+    manifest: Any, available_assets: dict[str, dict[str, Any]] | None = None
+) -> list[str]:
+    """Validate that referenced asset IDs exist and have compatible types."""
+    errors: list[str] = []
+    if not isinstance(manifest, dict):
+        return ["manifest must be a JSON object"]
+
+    if available_assets is None:
+        available_assets = {}
+        for asset in manifest.get("assets", []):
+            if isinstance(asset, dict) and isinstance(asset.get("id"), str):
+                available_assets[asset["id"]] = asset
+
+    type_rules = {
+        "background": {"background"},
+        "entity": {"character", "prop"},
+        "audio": {"audio", "music", "voice", "sfx"},
+        "text": {"subtitle"},
+        "voice": {"voice", "audio"},
+        "viseme": {"animation", "character", "prop"},
+        "animation_clip": {"animation"},
+    }
+
+    for scene_index, scene in enumerate(manifest.get("scenes", [])):
+        if not isinstance(scene, dict):
+            continue
+        scene_prefix = f"scenes[{scene_index}]"
+
+        background_id = scene.get("backgroundAssetId")
+        if isinstance(background_id, str) and background_id.strip():
+            asset = available_assets.get(background_id)
+            if asset is None:
+                errors.append(f"{scene_prefix}.backgroundAssetId references missing asset: {background_id}")
+            elif asset.get("type") not in type_rules["background"]:
+                errors.append(
+                    f"{scene_prefix}.backgroundAssetId references asset with incorrect type: {background_id}"
+                )
+
+        for entity_index, entity in enumerate(scene.get("entities", [])):
+            if not isinstance(entity, dict):
+                continue
+            eprefix = f"{scene_prefix}.entities[{entity_index}]"
+            asset_id = entity.get("assetId")
+            if isinstance(asset_id, str) and asset_id.strip():
+                asset = available_assets.get(asset_id)
+                if asset is None:
+                    errors.append(f"{eprefix}.assetId references missing asset: {asset_id}")
+                elif asset.get("type") not in type_rules["entity"]:
+                    errors.append(f"{eprefix}.assetId references asset with incorrect type: {asset_id}")
+
+            voice_track = entity.get("voiceTrack")
+            if isinstance(voice_track, dict):
+                audio_asset_id = voice_track.get("audioAssetId")
+                if isinstance(audio_asset_id, str) and audio_asset_id.strip():
+                    asset = available_assets.get(audio_asset_id)
+                    if asset is None:
+                        errors.append(f"{eprefix}.voiceTrack.audioAssetId references missing asset: {audio_asset_id}")
+                    elif asset.get("type") not in type_rules["voice"]:
+                        errors.append(
+                            f"{eprefix}.voiceTrack.audioAssetId references asset with incorrect type: {audio_asset_id}"
+                        )
+
+            lip_sync_track = entity.get("lipSyncTrack")
+            if isinstance(lip_sync_track, dict):
+                viseme_asset_id = lip_sync_track.get("visemeAssetId")
+                if isinstance(viseme_asset_id, str) and viseme_asset_id.strip():
+                    asset = available_assets.get(viseme_asset_id)
+                    if asset is None:
+                        errors.append(f"{eprefix}.lipSyncTrack.visemeAssetId references missing asset: {viseme_asset_id}")
+                    elif asset.get("type") not in type_rules["viseme"]:
+                        errors.append(
+                            f"{eprefix}.lipSyncTrack.visemeAssetId references asset with incorrect type: {viseme_asset_id}"
+                        )
+
+            for keyframe_index, keyframe in enumerate(entity.get("movementTrack", [])):
+                if not isinstance(keyframe, dict):
+                    continue
+                clip_id = keyframe.get("clipId")
+                if isinstance(clip_id, str) and clip_id.strip():
+                    asset = available_assets.get(clip_id)
+                    if asset is None:
+                        errors.append(
+                            f"{eprefix}.movementTrack[{keyframe_index}].clipId references missing asset: {clip_id}"
+                        )
+                    elif asset.get("type") not in type_rules["animation_clip"]:
+                        errors.append(
+                            f"{eprefix}.movementTrack[{keyframe_index}].clipId references asset with incorrect type: {clip_id}"
+                        )
+
+        for track_index, track in enumerate(scene.get("audioTracks", [])):
+            if not isinstance(track, dict):
+                continue
+            asset_id = track.get("assetId")
+            if isinstance(asset_id, str) and asset_id.strip():
+                asset = available_assets.get(asset_id)
+                if asset is None:
+                    errors.append(f"{scene_prefix}.audioTracks[{track_index}].assetId references missing asset: {asset_id}")
+                elif asset.get("type") not in type_rules["audio"]:
+                    errors.append(
+                        f"{scene_prefix}.audioTracks[{track_index}].assetId references asset with incorrect type: {asset_id}"
+                    )
+
+        for track_index, track in enumerate(scene.get("textTracks", [])):
+            if not isinstance(track, dict):
+                continue
+            asset_id = track.get("assetId")
+            if isinstance(asset_id, str) and asset_id.strip():
+                asset = available_assets.get(asset_id)
+                if asset is None:
+                    errors.append(f"{scene_prefix}.textTracks[{track_index}].assetId references missing asset: {asset_id}")
+                elif asset.get("type") not in type_rules["text"]:
+                    errors.append(
+                        f"{scene_prefix}.textTracks[{track_index}].assetId references asset with incorrect type: {asset_id}"
+                    )
+
+    return errors
+
+
+def validate_character_references(manifest: Any, available_character_ids: set[str]) -> list[str]:
+    """Validate that referenced character-library IDs exist."""
+    errors: list[str] = []
+    if not isinstance(manifest, dict):
+        return ["manifest must be a JSON object"]
+    available = set(available_character_ids or [])
+    for scene_index, scene in enumerate(manifest.get("scenes", [])):
+        if not isinstance(scene, dict):
+            continue
+        for entity_index, entity in enumerate(scene.get("entities", [])):
+            if not isinstance(entity, dict):
+                continue
+            character_id = entity.get("characterId")
+            if isinstance(character_id, str) and character_id.strip() and character_id not in available:
+                errors.append(
+                    f"scenes[{scene_index}].entities[{entity_index}].characterId references missing character: {character_id}"
+                )
+    return errors
+
+
+def validate_animation_clip_references(manifest: Any, available_clip_ids: set[str]) -> list[str]:
+    """Validate movement clip IDs against an available clip set."""
+    errors: list[str] = []
+    if not isinstance(manifest, dict):
+        return ["manifest must be a JSON object"]
+    available = set(available_clip_ids or [])
+    for scene_index, scene in enumerate(manifest.get("scenes", [])):
+        if not isinstance(scene, dict):
+            continue
+        for entity_index, entity in enumerate(scene.get("entities", [])):
+            if not isinstance(entity, dict):
+                continue
+            for keyframe_index, keyframe in enumerate(entity.get("movementTrack", [])):
+                if not isinstance(keyframe, dict):
+                    continue
+                clip_id = keyframe.get("clipId")
+                if isinstance(clip_id, str) and clip_id.strip() and clip_id not in available:
+                    errors.append(
+                        f"scenes[{scene_index}].entities[{entity_index}].movementTrack[{keyframe_index}].clipId references missing animation clip: {clip_id}"
+                    )
+    return errors

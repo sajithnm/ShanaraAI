@@ -11,7 +11,18 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from .manifest import MANIFEST_SCHEMA_VERSION, migrate_manifest, validate_manifest_or_raise
+from .characters import CharacterLibraryStore
+from .manifest import (
+    MANIFEST_SCHEMA_VERSION,
+    get_referenced_animation_clip_ids,
+    get_referenced_asset_ids,
+    get_referenced_character_ids,
+    migrate_manifest,
+    validate_animation_clip_references,
+    validate_asset_references,
+    validate_character_references,
+    validate_manifest_or_raise,
+)
 
 _PROJECT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 _DEFAULT_SETTINGS = {
@@ -50,8 +61,9 @@ def _atomic_write_json(path: Path, data: dict[str, Any]) -> None:
 class ProjectStore:
     """Filesystem-backed local project store."""
 
-    def __init__(self, root: str | Path = "projects"):
+    def __init__(self, root: str | Path = "projects", character_library: CharacterLibraryStore | None = None):
         self.root = Path(root)
+        self.character_library = character_library
 
     def _project_dir(self, project_id: str) -> Path:
         return self.root / _safe_project_id(project_id)
@@ -225,4 +237,89 @@ class ProjectStore:
             raise KeyError(f"asset not found: {asset_id}")
         manifest["assets"] = new_assets
         self.save_project(project_id, manifest)
+
+    def validate_asset_references(self, project_id: str) -> list[str]:
+        manifest = self.load_project(project_id)
+        available_assets = {
+            asset["id"]: asset
+            for asset in manifest.get("assets", [])
+            if isinstance(asset, dict) and isinstance(asset.get("id"), str)
+        }
+        return validate_asset_references(manifest, available_assets)
+
+    def validate_character_references(
+        self, project_id: str, character_library: CharacterLibraryStore | None = None
+    ) -> list[str]:
+        manifest = self.load_project(project_id)
+        library = character_library if character_library is not None else self.character_library
+        available_ids = set(library.list_character_ids()) if library is not None else set()
+        return validate_character_references(manifest, available_ids)
+
+    def validate_animation_clip_references(
+        self,
+        project_id: str,
+        available_clip_ids: set[str] | None = None,
+    ) -> list[str]:
+        manifest = self.load_project(project_id)
+        if available_clip_ids is None:
+            available_clip_ids = {
+                asset["id"]
+                for asset in manifest.get("assets", [])
+                if isinstance(asset, dict)
+                and asset.get("type") == "animation"
+                and isinstance(asset.get("id"), str)
+            }
+            if not available_clip_ids:
+                return []
+        return validate_animation_clip_references(manifest, available_clip_ids)
+
+    def find_missing_references(
+        self,
+        project_id: str,
+        character_library: CharacterLibraryStore | None = None,
+        available_clip_ids: set[str] | None = None,
+    ) -> list[str]:
+        errors = self.validate_asset_references(project_id)
+        errors.extend(self.validate_character_references(project_id, character_library))
+        errors.extend(self.validate_animation_clip_references(project_id, available_clip_ids))
+        return errors
+
+    def find_character_references(self, character_id: str) -> list[str]:
+        from .characters import _safe_character_id
+
+        _safe_character_id(character_id)
+        references: list[str] = []
+        if not self.root.exists():
+            return references
+        for directory in sorted(self.root.iterdir()):
+            if not directory.is_dir():
+                continue
+            manifest_path = directory / "manifest.json"
+            if not manifest_path.is_file():
+                continue
+            try:
+                with manifest_path.open("r", encoding="utf-8") as file:
+                    manifest = json.load(file)
+                if not isinstance(manifest, dict):
+                    continue
+                if character_id in get_referenced_character_ids(manifest):
+                    references.append(directory.name)
+            except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
+                continue
+        return references
+
+    def delete_character_safely(
+        self,
+        character_id: str,
+        library: CharacterLibraryStore | None = None,
+    ) -> dict[str, Any]:
+        library = library if library is not None else self.character_library
+        references = self.find_character_references(character_id)
+        if references:
+            return {"deleted": False, "references": references}
+        if library is None:
+            from .characters import CharacterLibraryError
+
+            raise CharacterLibraryError("character library is not configured")
+        return library.delete_character(character_id, referenced_by=references)
 
