@@ -24,6 +24,7 @@ VALID_TRANSITIONS = {"cut", "fade", "dissolve"}
 VALID_AUDIO_TRACK_KINDS = {"voice", "music", "sfx", "ambient"}
 VALID_TEXT_TRACK_KINDS = {"subtitle", "title", "caption"}
 VALID_TIMELINE_TRACK_TYPES = {"scene", "character", "audio", "text", "marker"}
+VALID_INTERPOLATIONS = {"linear", "step", "cubic", "bezier"}
 
 
 class ManifestValidationError(ValueError):
@@ -209,6 +210,36 @@ def validate_manifest(manifest: Any) -> list[str]:
                             parameters = action.get("parameters")
                             if parameters is not None and not isinstance(parameters, dict):
                                 errors.append(f"{aprefix}.parameters must be an object")
+                    movement_track = entity.get("movementTrack")
+                    if movement_track is not None:
+                        if not isinstance(movement_track, list):
+                            errors.append(f"{eprefix}.movementTrack must be an array")
+                        else:
+                            for keyframe_index, keyframe in enumerate(movement_track):
+                                kprefix = f"{eprefix}.movementTrack[{keyframe_index}]"
+                                if not isinstance(keyframe, dict):
+                                    errors.append(f"{kprefix} must be an object")
+                                    continue
+                                if not _is_int(keyframe.get("timeMs")) or keyframe["timeMs"] < 0:
+                                    errors.append(f"{kprefix}.timeMs must be a non-negative integer")
+                                for key in ("position", "rotation"):
+                                    value = keyframe.get(key)
+                                    if value is not None:
+                                        if not isinstance(value, list) or len(value) != 3 or not all(_is_number(v) for v in value):
+                                            errors.append(f"{kprefix}.{key} must be a list of 3 numbers or null")
+                                scale = keyframe.get("scale")
+                                if scale is not None and (not _is_number(scale) or scale <= 0):
+                                    errors.append(f"{kprefix}.scale must be a positive number or null")
+                                interpolation = keyframe.get("interpolation")
+                                if interpolation is not None and interpolation not in VALID_INTERPOLATIONS:
+                                    errors.append(f"{kprefix}.interpolation must be a valid interpolation")
+                                clip_ref = keyframe.get("clipId")
+                                if clip_ref is not None and (not isinstance(clip_ref, str) or not clip_ref.strip()):
+                                    errors.append(f"{kprefix}.clipId must be a non-empty string or null")
+                                parameters = keyframe.get("parameters")
+                                if parameters is not None and not isinstance(parameters, dict):
+                                    errors.append(f"{kprefix}.parameters must be an object")
+
                     voice_track = entity.get("voiceTrack")
                     if voice_track is not None:
                         if not isinstance(voice_track, dict):
@@ -261,6 +292,9 @@ def validate_manifest(manifest: Any) -> list[str]:
                         errors.append(f"{tprefix}.id must be a non-empty string")
                     if track.get("kind") not in VALID_TEXT_TRACK_KINDS:
                         errors.append(f"{tprefix}.kind must be a valid text track kind")
+                    asset_id = track.get("assetId")
+                    if asset_id is not None and (not isinstance(asset_id, str) or not asset_id.strip()):
+                        errors.append(f"{tprefix}.assetId must be a non-empty string or null")
                     if not isinstance(track.get("text"), str):
                         errors.append(f"{tprefix}.text must be a string")
                     if not _is_int(track.get("startMs")) or track["startMs"] < 0:

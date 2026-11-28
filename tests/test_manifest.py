@@ -125,6 +125,211 @@ class ManifestValidationTests(unittest.TestCase):
         self.assertEqual(validate_manifest(migrated), [])
 
 
+    def test_movement_keyframes_and_interpolation_valid(self):
+        manifest = {
+            "schemaVersion": 2,
+            "projectId": "project-1",
+            "title": "Movement",
+            "settings": {"resolution": "1080p", "fps": 30, "aspectRatio": "16:9"},
+            "assets": [],
+            "scenes": [
+                {
+                    "id": "scene-1",
+                    "name": "Scene 1",
+                    "durationMs": 1000,
+                    "backgroundAssetId": None,
+                    "lightingPreset": "studio",
+                    "camera": {"preset": "wide", "position": [0, 0, 5], "target": [0, 0, 0]},
+                    "entities": [
+                        {
+                            "id": "entity-1",
+                            "type": "character",
+                            "assetId": "asset-1",
+                            "transform": {"position": [0, 0, 0], "rotation": [0, 0, 0], "scale": 1},
+                            "animationClip": "idle",
+                            "expressionTrack": [],
+                            "actions": [],
+                            "movementTrack": [
+                                {
+                                    "timeMs": 0,
+                                    "position": [0, 0, 0],
+                                    "rotation": [0, 0, 0],
+                                    "scale": 1,
+                                    "interpolation": "linear",
+                                    "clipId": "walk-cycle",
+                                    "parameters": {"speed": 1.0},
+                                },
+                                {
+                                    "timeMs": 500,
+                                    "position": [1, 0, 0],
+                                    "rotation": [0, 1, 0],
+                                    "scale": 1.2,
+                                    "interpolation": "cubic",
+                                },
+                            ],
+                        }
+                    ],
+                    "audioTracks": [],
+                    "textTracks": [
+                        {
+                            "id": "subtitle-1",
+                            "kind": "subtitle",
+                            "text": "Hello",
+                            "assetId": "asset-subtitle-1",
+                            "startMs": 0,
+                            "endMs": 1000,
+                            "position": "bottom",
+                            "style": "subtitle",
+                        }
+                    ],
+                    "transitionOut": {"type": "cut", "durationMs": 0},
+                }
+            ],
+            "timeline": {"sceneOrder": ["scene-1"], "transitions": [], "markers": [], "tracks": []},
+        }
+        self.assertEqual(validate_manifest(manifest), [])
+
+    def test_invalid_movement_keyframe_fails(self):
+        manifest = {
+            "schemaVersion": 2,
+            "projectId": "project-1",
+            "title": "Bad Movement",
+            "settings": {"resolution": "1080p", "fps": 30, "aspectRatio": "16:9"},
+            "assets": [],
+            "scenes": [
+                {
+                    "id": "scene-1",
+                    "name": "Scene 1",
+                    "durationMs": 1000,
+                    "backgroundAssetId": None,
+                    "lightingPreset": "studio",
+                    "camera": {"preset": "wide", "position": [0, 0, 5], "target": [0, 0, 0]},
+                    "entities": [
+                        {
+                            "id": "entity-1",
+                            "type": "character",
+                            "assetId": "asset-1",
+                            "transform": {"position": [0, 0, 0], "rotation": [0, 0, 0], "scale": 1},
+                            "animationClip": "idle",
+                            "expressionTrack": [],
+                            "actions": [],
+                            "movementTrack": [
+                                {
+                                    "timeMs": -1,
+                                    "position": [0, 0],
+                                    "rotation": [0, 0, 0],
+                                    "scale": 0,
+                                    "interpolation": "invalid",
+                                    "clipId": "",
+                                    "parameters": "bad",
+                                }
+                            ],
+                        }
+                    ],
+                    "audioTracks": [],
+                    "textTracks": [
+                        {
+                            "id": "subtitle-1",
+                            "kind": "subtitle",
+                            "text": "Hello",
+                            "assetId": "",
+                            "startMs": 0,
+                            "endMs": 1000,
+                            "position": "bottom",
+                            "style": "subtitle",
+                        }
+                    ],
+                    "transitionOut": {"type": "cut", "durationMs": 0},
+                }
+            ],
+            "timeline": {"sceneOrder": ["scene-1"], "transitions": [], "markers": [], "tracks": []},
+        }
+        errors = validate_manifest(manifest)
+        self.assertGreater(len(errors), 5)
+
+    def test_backward_compatible_manifest_without_new_fields(self):
+        manifest = {
+            "schemaVersion": 2,
+            "projectId": "project-1",
+            "title": "Legacy v2",
+            "settings": {"resolution": "1080p", "fps": 30, "aspectRatio": "16:9"},
+            "assets": [],
+            "scenes": [
+                {
+                    "id": "scene-1",
+                    "name": "Scene 1",
+                    "durationMs": 1000,
+                    "backgroundAssetId": None,
+                    "lightingPreset": "studio",
+                    "camera": {"preset": "wide", "position": [0, 0, 5], "target": [0, 0, 0]},
+                    "entities": [
+                        {
+                            "id": "entity-1",
+                            "type": "character",
+                            "assetId": "asset-1",
+                            "transform": {"position": [0, 0, 0], "rotation": [0, 0, 0], "scale": 1},
+                            "animationClip": "idle",
+                            "expressionTrack": [],
+                            "actions": [],
+                        }
+                    ],
+                    "audioTracks": [],
+                    "textTracks": [
+                        {
+                            "id": "subtitle-1",
+                            "kind": "subtitle",
+                            "text": "Hello",
+                            "startMs": 0,
+                            "endMs": 1000,
+                            "position": "bottom",
+                            "style": "subtitle",
+                        }
+                    ],
+                    "transitionOut": {"type": "cut", "durationMs": 0},
+                }
+            ],
+            "timeline": {"sceneOrder": ["scene-1"], "transitions": [], "markers": [], "tracks": []},
+        }
+        self.assertEqual(validate_manifest(manifest), [])
+
+    def test_subtitle_asset_id_optional(self):
+        manifest = {
+            "schemaVersion": 2,
+            "projectId": "project-1",
+            "title": "Subtitle Asset",
+            "settings": {"resolution": "1080p", "fps": 30, "aspectRatio": "16:9"},
+            "assets": [],
+            "scenes": [
+                {
+                    "id": "scene-1",
+                    "name": "Scene 1",
+                    "durationMs": 1000,
+                    "backgroundAssetId": None,
+                    "lightingPreset": "studio",
+                    "camera": {"preset": "wide", "position": [0, 0, 5], "target": [0, 0, 0]},
+                    "entities": [],
+                    "audioTracks": [],
+                    "textTracks": [
+                        {
+                            "id": "subtitle-1",
+                            "kind": "subtitle",
+                            "text": "Hello",
+                            "assetId": None,
+                            "startMs": 0,
+                            "endMs": 1000,
+                            "position": "bottom",
+                            "style": "subtitle",
+                        }
+                    ],
+                    "transitionOut": {"type": "cut", "durationMs": 0},
+                }
+            ],
+            "timeline": {"sceneOrder": ["scene-1"], "transitions": [], "markers": [], "tracks": []},
+        }
+        self.assertEqual(validate_manifest(manifest), [])
+
+
 if __name__ == "__main__":
     unittest.main()
+
 
