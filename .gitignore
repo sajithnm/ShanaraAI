@@ -1,0 +1,56 @@
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / Bun
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+bun.lockb
+
+# Secrets and credentials (never commit)
+.env
+.env.*
+*.key
+*.pem
+*.p12
+secrets/
+config/secrets.*
+
+# Generated media and exports (keep source assets; ignore build output)
+exports/
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.webm
+
+# Large model weights / caches
+models/*.bin
+models/*.safetensors
+models/*.gguf
+models/*.onnx
+*.cache/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Termux / local
+*.log
