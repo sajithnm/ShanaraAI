@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Shanara Character Package v1",
+  "type": "object",
+  "required": ["id", "name", "rigType"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "version": { "type": ["string", "integer"] },
+    "modelUri": { "type": "string", "minLength": 1 },
+    "modelAssetId": { "type": "string", "minLength": 1 },
+    "format": { "enum": ["gltf", "glb"] },
+    "rigType": { "type": "string", "minLength": 1 },
+    "canonicalRigVersion": { "type": "string", "minLength": 1 },
+    "previewUri": { "type": "string", "minLength": 1 },
+    "thumbnailUri": { "type": "string", "minLength": 1 },
+    "polygonCount": { "type": "integer", "minimum": 0 },
+    "boundingBox": { "type": "object" },
+    "lodUris": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "expressions": {},
+    "visemes": {},
+    "animationClipIds": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "tags": { "type": "array", "items": { "type": "string" } },
+    "license": { "type": "object" }
+  },
+  "additionalProperties": true
+}

@@ -9,6 +9,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from .animation import validate_character_package
+
 _SAFE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 
 
@@ -181,7 +183,7 @@ class CharacterLibraryStore:
             raise CharacterLibraryError("character definition must be a JSON object")
         character_id = definition.get("id")
         _safe_character_id(character_id)
-        errors = validate_character_definition(definition)
+        errors = validate_character_package(definition)
         if errors:
             raise CharacterLibraryError("; ".join(errors))
         path = self._character_path(character_id)
@@ -206,7 +208,7 @@ class CharacterLibraryStore:
         updated = dict(existing)
         updated.update(updates)
         updated["id"] = character_id
-        errors = validate_character_definition(updated, available_asset_ids, available_clip_ids)
+        errors = validate_character_package(updated)
         if errors:
             raise CharacterLibraryError("; ".join(errors))
         _atomic_write_json(self._character_path(character_id), updated)

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Shanara Animation Clip v1",
+  "type": "object",
+  "required": ["id", "name", "durationMs"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "version": { "type": ["string", "integer"] },
+    "durationMs": { "type": "integer", "minimum": 1 },
+    "fps": { "type": "integer", "minimum": 1, "maximum": 120 },
+    "loop": { "type": "boolean" },
+    "rootMotion": { "type": "boolean" },
+    "sourceUri": { "type": "string", "minLength": 1 },
+    "tracks": { "type": "array" },
+    "license": { "type": "object" }
+  },
+  "additionalProperties": true
+}

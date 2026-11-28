@@ -1,13 +1,13 @@
 # Shanara AI Studio
 
-Android-first AI video creation studio. Current status: Milestone 4 asset management and character library foundation.
+Android-first AI video creation studio. Current status: Milestone 5 3D character and animation foundation.
 
-## Milestone 4 scope
-- Reusable asset references with missing/incorrect-type detection.
-- Filesystem-backed character library with reusable definitions.
-- Character reference validation and safe deletion checks.
-- Extensible character metadata for future 3D animation.
-- Automated tests for assets, references, and character libraries.
+## Milestone 5 scope
+- Canonical humanoid rig specification and validation.
+- Character package metadata with proxy/LOD and future-extension support.
+- Reusable animation clip definitions using the existing keyframe structure.
+- Documented Rhubarb-to-Shanara viseme mapping.
+- Automated tests for rig, clips, packages, and compatibility.
 
 No AI generation, rendering, or video export are implemented yet.
 
