@@ -19,12 +19,14 @@
   "scenes": [
     {
       "id": "",
+      "name": "",
       "durationMs": 0,
       "lightingPreset": "",
       "camera": {
         "preset": "",
         "position": [0, 0],
-        "target": "bad"
+        "target": "bad",
+        "fov": 0
       },
       "entities": [
         {
@@ -36,8 +38,18 @@
             "rotation": [0, 0, 0],
             "scale": 0
           },
+          "action": "",
           "animationClip": "",
           "expressionTrack": "bad",
+          "actions": [
+            {
+              "id": "",
+              "type": "",
+              "startMs": -1,
+              "durationMs": 0,
+              "parameters": "bad"
+            }
+          ],
           "voiceTrack": {
             "audioAssetId": "",
             "startMs": -1
@@ -46,6 +58,9 @@
       ],
       "audioTracks": [
         {
+          "id": "",
+          "kind": "bad",
+          "label": 123,
           "assetId": "",
           "startMs": -1,
           "volume": 2,
@@ -56,6 +71,7 @@
       "textTracks": [
         {
           "id": "",
+          "kind": "bad",
           "text": 123,
           "startMs": -1,
           "endMs": 0,
@@ -63,6 +79,7 @@
           "style": ""
         }
       ],
+      "transitionIn": "bad",
       "transitionOut": {
         "type": "wipe",
         "durationMs": -1
@@ -71,6 +88,34 @@
   ],
   "timeline": {
     "sceneOrder": [""],
-    "transitions": "bad"
+    "transitions": [
+      {
+        "type": "wipe",
+        "durationMs": -1,
+        "fromSceneId": "",
+        "toSceneId": 123
+      }
+    ],
+    "markers": [
+      {
+        "id": "",
+        "label": 123,
+        "timeMs": -1
+      }
+    ],
+    "tracks": [
+      {
+        "id": "",
+        "type": "bad",
+        "clips": [
+          {
+            "id": "",
+            "startMs": -1,
+            "durationMs": 0,
+            "refId": 123
+          }
+        ]
+      }
+    ]
   }
 }

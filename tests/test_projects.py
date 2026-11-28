@@ -125,6 +125,51 @@ class ProjectStoreTests(unittest.TestCase):
         with self.assertRaises(ProjectError):
             self.store.create_project("Second", project_id="project-42")
 
+    def test_load_project_migrates_v1_manifest(self):
+        project_id = "legacy-project"
+        project_dir = Path(self.temp_dir.name) / project_id
+        project_dir.mkdir()
+        v1_manifest = {
+            "schemaVersion": 1,
+            "projectId": project_id,
+            "title": "Legacy",
+            "settings": {"resolution": "1080p", "fps": 30, "aspectRatio": "16:9"},
+            "assets": [],
+            "scenes": [
+                {
+                    "id": "scene-1",
+                    "durationMs": 1000,
+                    "backgroundAssetId": None,
+                    "lightingPreset": "studio",
+                    "camera": {"preset": "wide", "position": [0, 0, 5], "target": [0, 0, 0]},
+                    "entities": [
+                        {
+                            "id": "entity-1",
+                            "type": "character",
+                            "assetId": "asset-1",
+                            "transform": {"position": [0, 0, 0], "rotation": [0, 0, 0], "scale": 1},
+                            "animationClip": "idle",
+                            "expressionTrack": [],
+                        }
+                    ],
+                    "audioTracks": [],
+                    "textTracks": [],
+                    "transitionOut": {"type": "cut", "durationMs": 0},
+                }
+            ],
+            "timeline": {"sceneOrder": ["scene-1"], "transitions": []},
+        }
+        with (project_dir / "manifest.json").open("w", encoding="utf-8") as file:
+            json.dump(v1_manifest, file)
+
+        loaded = self.store.load_project(project_id)
+        self.assertEqual(loaded["schemaVersion"], 2)
+        self.assertEqual(loaded["scenes"][0]["name"], "Scene 1")
+
+        with (project_dir / "manifest.json").open(encoding="utf-8") as file:
+            persisted = json.load(file)
+        self.assertEqual(persisted["schemaVersion"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

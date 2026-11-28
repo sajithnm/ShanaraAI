@@ -11,7 +11,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from .manifest import validate_manifest_or_raise
+from .manifest import MANIFEST_SCHEMA_VERSION, migrate_manifest, validate_manifest_or_raise
 
 _PROJECT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 _DEFAULT_SETTINGS = {
@@ -98,13 +98,18 @@ class ProjectStore:
             raise ProjectError(f"project already exists: {pid}")
 
         manifest = {
-            "schemaVersion": 1,
+            "schemaVersion": 2,
             "projectId": pid,
             "title": title.strip(),
             "settings": dict(settings or _DEFAULT_SETTINGS),
             "assets": [],
             "scenes": [],
-            "timeline": {"sceneOrder": [], "transitions": []},
+            "timeline": {
+                "sceneOrder": [],
+                "transitions": [],
+                "markers": [],
+                "tracks": [],
+            },
         }
         validate_manifest_or_raise(manifest)
 
@@ -122,10 +127,14 @@ class ProjectStore:
         if not manifest_path.is_file():
             raise FileNotFoundError(f"project not found: {pid}")
         with manifest_path.open("r", encoding="utf-8") as file:
-            manifest = json.load(file)
+            original = json.load(file)
+        original_version = original.get("schemaVersion") if isinstance(original, dict) else None
+        manifest = migrate_manifest(original)
         validate_manifest_or_raise(manifest)
         if manifest.get("projectId") != pid:
             raise ProjectError("manifest projectId does not match project directory")
+        if original_version != MANIFEST_SCHEMA_VERSION:
+            _atomic_write_json(manifest_path, manifest)
         return manifest
 
     def save_project(self, project_id: str, manifest: dict[str, Any]) -> dict[str, Any]:

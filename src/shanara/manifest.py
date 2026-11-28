@@ -2,16 +2,28 @@
 
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
 from typing import Any
 
-MANIFEST_SCHEMA_VERSION = 1
+MANIFEST_SCHEMA_VERSION = 2
 VALID_RESOLUTIONS = {"720p", "1080p"}
 VALID_ASPECT_RATIOS = {"16:9", "9:16", "1:1", "4:3"}
-VALID_ASSET_TYPES = {"character", "audio", "background", "music", "prop"}
+VALID_ASSET_TYPES = {
+    "character",
+    "audio",
+    "background",
+    "music",
+    "prop",
+    "voice",
+    "sfx",
+}
 VALID_ENTITY_TYPES = {"character", "prop"}
 VALID_TRANSITIONS = {"cut", "fade", "dissolve"}
+VALID_AUDIO_TRACK_KINDS = {"voice", "music", "sfx", "ambient"}
+VALID_TEXT_TRACK_KINDS = {"subtitle", "title", "caption"}
+VALID_TIMELINE_TRACK_TYPES = {"scene", "character", "audio", "text", "marker"}
 
 
 class ManifestValidationError(ValueError):
@@ -30,8 +42,9 @@ def _is_number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
-def _path(parts: list[str]) -> str:
-    return ".".join(parts) if parts else "manifest"
+def _optional_nonempty_string(value: Any, label: str, errors: list[str]) -> None:
+    if value is not None and (not isinstance(value, str) or not value.strip()):
+        errors.append(f"{label} must be a non-empty string or null")
 
 
 def validate_manifest(manifest: Any) -> list[str]:
@@ -42,7 +55,7 @@ def validate_manifest(manifest: Any) -> list[str]:
         return ["manifest must be a JSON object"]
 
     if manifest.get("schemaVersion") != MANIFEST_SCHEMA_VERSION:
-        errors.append("schemaVersion must be 1")
+        errors.append("schemaVersion must be 2")
 
     project_id = manifest.get("projectId")
     if not isinstance(project_id, str) or not project_id.strip():
@@ -110,6 +123,8 @@ def validate_manifest(manifest: Any) -> list[str]:
                 continue
             if not isinstance(scene.get("id"), str) or not scene["id"].strip():
                 errors.append(f"{prefix}.id must be a non-empty string")
+            if not isinstance(scene.get("name"), str) or not scene["name"].strip():
+                errors.append(f"{prefix}.name must be a non-empty string")
             duration = scene.get("durationMs")
             if not _is_int(duration) or duration <= 0:
                 errors.append(f"{prefix}.durationMs must be a positive integer")
@@ -128,6 +143,19 @@ def validate_manifest(manifest: Any) -> list[str]:
                     value = camera.get(key)
                     if not isinstance(value, list) or len(value) != 3 or not all(_is_number(v) for v in value):
                         errors.append(f"{prefix}.camera.{key} must be a list of 3 numbers")
+                fov = camera.get("fov")
+                if fov is not None and (not _is_number(fov) or not 1 <= fov <= 179):
+                    errors.append(f"{prefix}.camera.fov must be a number from 1 to 179")
+
+            transition_in = scene.get("transitionIn")
+            if transition_in is not None:
+                if not isinstance(transition_in, dict):
+                    errors.append(f"{prefix}.transitionIn must be an object or null")
+                else:
+                    if transition_in.get("type") not in VALID_TRANSITIONS:
+                        errors.append(f"{prefix}.transitionIn.type must be a valid transition")
+                    if not _is_int(transition_in.get("durationMs")) or transition_in["durationMs"] < 0:
+                        errors.append(f"{prefix}.transitionIn.durationMs must be a non-negative integer")
 
             entities = scene.get("entities")
             if not isinstance(entities, list):
@@ -140,10 +168,12 @@ def validate_manifest(manifest: Any) -> list[str]:
                         continue
                     if not isinstance(entity.get("id"), str) or not entity["id"].strip():
                         errors.append(f"{eprefix}.id must be a non-empty string")
+                    _optional_nonempty_string(entity.get("name"), f"{eprefix}.name", errors)
                     if entity.get("type") not in VALID_ENTITY_TYPES:
                         errors.append(f"{eprefix}.type must be a valid entity type")
                     if not isinstance(entity.get("assetId"), str) or not entity["assetId"].strip():
                         errors.append(f"{eprefix}.assetId must be a non-empty string")
+                    _optional_nonempty_string(entity.get("action"), f"{eprefix}.action", errors)
                     transform = entity.get("transform")
                     if not isinstance(transform, dict):
                         errors.append(f"{eprefix}.transform must be an object")
@@ -159,6 +189,26 @@ def validate_manifest(manifest: Any) -> list[str]:
                         errors.append(f"{eprefix}.animationClip must be a non-empty string")
                     if not isinstance(entity.get("expressionTrack"), list):
                         errors.append(f"{eprefix}.expressionTrack must be an array")
+                    actions = entity.get("actions")
+                    if not isinstance(actions, list):
+                        errors.append(f"{eprefix}.actions must be an array")
+                    else:
+                        for action_index, action in enumerate(actions):
+                            aprefix = f"{eprefix}.actions[{action_index}]"
+                            if not isinstance(action, dict):
+                                errors.append(f"{aprefix} must be an object")
+                                continue
+                            if not isinstance(action.get("id"), str) or not action["id"].strip():
+                                errors.append(f"{aprefix}.id must be a non-empty string")
+                            if not isinstance(action.get("type"), str) or not action["type"].strip():
+                                errors.append(f"{aprefix}.type must be a non-empty string")
+                            if not _is_int(action.get("startMs")) or action["startMs"] < 0:
+                                errors.append(f"{aprefix}.startMs must be a non-negative integer")
+                            if not _is_int(action.get("durationMs")) or action["durationMs"] <= 0:
+                                errors.append(f"{aprefix}.durationMs must be a positive integer")
+                            parameters = action.get("parameters")
+                            if parameters is not None and not isinstance(parameters, dict):
+                                errors.append(f"{aprefix}.parameters must be an object")
                     voice_track = entity.get("voiceTrack")
                     if voice_track is not None:
                         if not isinstance(voice_track, dict):
@@ -184,6 +234,10 @@ def validate_manifest(manifest: Any) -> list[str]:
                     if not isinstance(track, dict):
                         errors.append(f"{tprefix} must be an object")
                         continue
+                    _optional_nonempty_string(track.get("id"), f"{tprefix}.id", errors)
+                    if track.get("kind") not in VALID_AUDIO_TRACK_KINDS:
+                        errors.append(f"{tprefix}.kind must be a valid audio track kind")
+                    _optional_nonempty_string(track.get("label"), f"{tprefix}.label", errors)
                     if not isinstance(track.get("assetId"), str) or not track["assetId"].strip():
                         errors.append(f"{tprefix}.assetId must be a non-empty string")
                     if not _is_int(track.get("startMs")) or track["startMs"] < 0:
@@ -205,6 +259,8 @@ def validate_manifest(manifest: Any) -> list[str]:
                         continue
                     if not isinstance(track.get("id"), str) or not track["id"].strip():
                         errors.append(f"{tprefix}.id must be a non-empty string")
+                    if track.get("kind") not in VALID_TEXT_TRACK_KINDS:
+                        errors.append(f"{tprefix}.kind must be a valid text track kind")
                     if not isinstance(track.get("text"), str):
                         errors.append(f"{tprefix}.text must be a string")
                     if not _is_int(track.get("startMs")) or track["startMs"] < 0:
@@ -225,6 +281,9 @@ def validate_manifest(manifest: Any) -> list[str]:
                     errors.append(f"{prefix}.transitionOut.type must be a valid transition")
                 if not _is_int(transition.get("durationMs")) or transition["durationMs"] < 0:
                     errors.append(f"{prefix}.transitionOut.durationMs must be a non-negative integer")
+            transition_in = scene.get("transitionIn")
+            if transition_in is not None and not isinstance(transition_in, dict):
+                errors.append(f"{prefix}.transitionIn must be an object or null")
 
     timeline = manifest.get("timeline")
     if not isinstance(timeline, dict):
@@ -233,8 +292,69 @@ def validate_manifest(manifest: Any) -> list[str]:
         scene_order = timeline.get("sceneOrder")
         if not isinstance(scene_order, list) or not all(isinstance(item, str) and item.strip() for item in scene_order):
             errors.append("timeline.sceneOrder must be an array of non-empty strings")
-        if not isinstance(timeline.get("transitions"), list):
+        transitions = timeline.get("transitions")
+        if not isinstance(transitions, list):
             errors.append("timeline.transitions must be an array")
+        else:
+            for transition_index, transition in enumerate(transitions):
+                tprefix = f"timeline.transitions[{transition_index}]"
+                if not isinstance(transition, dict):
+                    errors.append(f"{tprefix} must be an object")
+                    continue
+                if transition.get("type") not in VALID_TRANSITIONS:
+                    errors.append(f"{tprefix}.type must be a valid transition")
+                if not _is_int(transition.get("durationMs")) or transition["durationMs"] < 0:
+                    errors.append(f"{tprefix}.durationMs must be a non-negative integer")
+                for key in ("fromSceneId", "toSceneId"):
+                    value = transition.get(key)
+                    if value is not None and (not isinstance(value, str) or not value.strip()):
+                        errors.append(f"{tprefix}.{key} must be a non-empty string or null")
+        markers = timeline.get("markers")
+        if not isinstance(markers, list):
+            errors.append("timeline.markers must be an array")
+        else:
+            for marker_index, marker in enumerate(markers):
+                mprefix = f"timeline.markers[{marker_index}]"
+                if not isinstance(marker, dict):
+                    errors.append(f"{mprefix} must be an object")
+                    continue
+                if not isinstance(marker.get("id"), str) or not marker["id"].strip():
+                    errors.append(f"{mprefix}.id must be a non-empty string")
+                if not isinstance(marker.get("label"), str):
+                    errors.append(f"{mprefix}.label must be a string")
+                if not _is_int(marker.get("timeMs")) or marker["timeMs"] < 0:
+                    errors.append(f"{mprefix}.timeMs must be a non-negative integer")
+        tracks = timeline.get("tracks")
+        if not isinstance(tracks, list):
+            errors.append("timeline.tracks must be an array")
+        else:
+            for track_index, track in enumerate(tracks):
+                tprefix = f"timeline.tracks[{track_index}]"
+                if not isinstance(track, dict):
+                    errors.append(f"{tprefix} must be an object")
+                    continue
+                if not isinstance(track.get("id"), str) or not track["id"].strip():
+                    errors.append(f"{tprefix}.id must be a non-empty string")
+                if track.get("type") not in VALID_TIMELINE_TRACK_TYPES:
+                    errors.append(f"{tprefix}.type must be a valid timeline track type")
+                clips = track.get("clips")
+                if not isinstance(clips, list):
+                    errors.append(f"{tprefix}.clips must be an array")
+                else:
+                    for clip_index, clip in enumerate(clips):
+                        cprefix = f"{tprefix}.clips[{clip_index}]"
+                        if not isinstance(clip, dict):
+                            errors.append(f"{cprefix} must be an object")
+                            continue
+                        if not isinstance(clip.get("id"), str) or not clip["id"].strip():
+                            errors.append(f"{cprefix}.id must be a non-empty string")
+                        if not _is_int(clip.get("startMs")) or clip["startMs"] < 0:
+                            errors.append(f"{cprefix}.startMs must be a non-negative integer")
+                        if not _is_int(clip.get("durationMs")) or clip["durationMs"] <= 0:
+                            errors.append(f"{cprefix}.durationMs must be a positive integer")
+                        ref_id = clip.get("refId")
+                        if ref_id is not None and (not isinstance(ref_id, str) or not ref_id.strip()):
+                            errors.append(f"{cprefix}.refId must be a non-empty string or null")
 
     return errors
 
@@ -257,10 +377,60 @@ def validate_manifest_file(path: str | Path) -> list[str]:
 def migrate_manifest(manifest: Any) -> dict:
     if not isinstance(manifest, dict):
         raise ManifestValidationError(["manifest must be a JSON object"])
+
     version = manifest.get("schemaVersion")
     if version == MANIFEST_SCHEMA_VERSION:
-        return manifest
-    raise ManifestValidationError([f"unsupported manifest schema version: {version}"])
+        return copy.deepcopy(manifest)
+    if version != 1:
+        raise ManifestValidationError([f"unsupported manifest schema version: {version}"])
+
+    migrated = copy.deepcopy(manifest)
+    migrated["schemaVersion"] = MANIFEST_SCHEMA_VERSION
+
+    scenes = migrated.get("scenes")
+    if isinstance(scenes, list):
+        for index, scene in enumerate(scenes):
+            if not isinstance(scene, dict):
+                continue
+            scene.setdefault("name", f"Scene {index + 1}")
+            entities = scene.get("entities")
+            if isinstance(entities, list):
+                for entity in entities:
+                    if isinstance(entity, dict):
+                        entity.setdefault("actions", [])
+            audio_tracks = scene.get("audioTracks")
+            if isinstance(audio_tracks, list):
+                for track in audio_tracks:
+                    if isinstance(track, dict):
+                        track.setdefault("kind", "ambient")
+                        track.setdefault("label", None)
+            text_tracks = scene.get("textTracks")
+            if isinstance(text_tracks, list):
+                for track in text_tracks:
+                    if isinstance(track, dict):
+                        track.setdefault("kind", "subtitle")
+
+    timeline = migrated.get("timeline")
+    if not isinstance(timeline, dict):
+        migrated["timeline"] = {
+            "sceneOrder": [],
+            "transitions": [],
+            "markers": [],
+            "tracks": [],
+        }
+    else:
+        timeline.setdefault("sceneOrder", [])
+        normalized_transitions = []
+        for transition in timeline.get("transitions", []):
+            if isinstance(transition, str):
+                normalized_transitions.append({"type": transition, "durationMs": 0})
+            elif isinstance(transition, dict):
+                normalized_transitions.append(transition)
+        timeline["transitions"] = normalized_transitions
+        timeline.setdefault("markers", [])
+        timeline.setdefault("tracks", [])
+
+    return migrated
 
 
 if __name__ == "__main__":

@@ -32,7 +32,7 @@ class ManifestValidationTests(unittest.TestCase):
 
     def test_missing_top_level_fields_fail(self):
         errors = validate_manifest({})
-        self.assertIn("schemaVersion must be 1", errors)
+        self.assertIn("schemaVersion must be 2", errors)
         self.assertIn("projectId must be a non-empty string", errors)
         self.assertIn("title must be a non-empty string", errors)
 
@@ -57,11 +57,72 @@ class ManifestValidationTests(unittest.TestCase):
 
     def test_migrate_supported_version(self):
         manifest = {"schemaVersion": MANIFEST_SCHEMA_VERSION}
-        self.assertIs(migrate_manifest(manifest), manifest)
+        migrated = migrate_manifest(manifest)
+        self.assertEqual(migrated, manifest)
+        self.assertIsNot(migrated, manifest)
 
     def test_migrate_unsupported_version_fails(self):
         with self.assertRaises(ManifestValidationError):
             migrate_manifest({"schemaVersion": 99})
+
+    def test_migrate_v1_to_v2(self):
+        v1_manifest = {
+            "schemaVersion": 1,
+            "projectId": "project-1",
+            "title": "Legacy",
+            "settings": {"resolution": "1080p", "fps": 30, "aspectRatio": "16:9"},
+            "assets": [],
+            "scenes": [
+                {
+                    "id": "scene-1",
+                    "durationMs": 1000,
+                    "backgroundAssetId": None,
+                    "lightingPreset": "studio",
+                    "camera": {"preset": "wide", "position": [0, 0, 5], "target": [0, 0, 0]},
+                    "entities": [
+                        {
+                            "id": "entity-1",
+                            "type": "character",
+                            "assetId": "asset-1",
+                            "transform": {"position": [0, 0, 0], "rotation": [0, 0, 0], "scale": 1},
+                            "animationClip": "idle",
+                            "expressionTrack": [],
+                        }
+                    ],
+                    "audioTracks": [
+                        {
+                            "assetId": "asset-audio-1",
+                            "startMs": 0,
+                            "volume": 1.0,
+                            "fadeInMs": 0,
+                            "fadeOutMs": 0,
+                        }
+                    ],
+                    "textTracks": [
+                        {
+                            "id": "subtitle-1",
+                            "text": "Hello",
+                            "startMs": 0,
+                            "endMs": 1000,
+                            "position": "bottom",
+                            "style": "subtitle",
+                        }
+                    ],
+                    "transitionOut": {"type": "cut", "durationMs": 0},
+                }
+            ],
+            "timeline": {"sceneOrder": ["scene-1"], "transitions": ["fade"]},
+        }
+        migrated = migrate_manifest(v1_manifest)
+        self.assertEqual(migrated["schemaVersion"], 2)
+        self.assertEqual(migrated["scenes"][0]["name"], "Scene 1")
+        self.assertEqual(migrated["scenes"][0]["audioTracks"][0]["kind"], "ambient")
+        self.assertEqual(migrated["scenes"][0]["textTracks"][0]["kind"], "subtitle")
+        self.assertEqual(migrated["scenes"][0]["entities"][0]["actions"], [])
+        self.assertEqual(migrated["timeline"]["markers"], [])
+        self.assertEqual(migrated["timeline"]["tracks"], [])
+        self.assertEqual(migrated["timeline"]["transitions"][0]["type"], "fade")
+        self.assertEqual(validate_manifest(migrated), [])
 
 
 if __name__ == "__main__":

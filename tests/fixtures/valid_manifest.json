@@ -1,7 +1,7 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "projectId": "project-1",
-  "title": "Milestone 1 Demo",
+  "title": "Milestone 3 Demo",
   "settings": {
     "resolution": "1080p",
     "fps": 30,
@@ -20,22 +20,32 @@
         "attribution": "none",
         "commercialUse": true
       }
+    },
+    {
+      "id": "asset-music-1",
+      "type": "music",
+      "uri": "audio/music.mp3",
+      "hash": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+      "size": 2048
     }
   ],
   "scenes": [
     {
       "id": "scene-1",
+      "name": "Opening",
       "durationMs": 5000,
       "backgroundAssetId": null,
       "lightingPreset": "studio",
       "camera": {
         "preset": "medium",
         "position": [0, 0, 5],
-        "target": [0, 0, 0]
+        "target": [0, 0, 0],
+        "fov": 50
       },
       "entities": [
         {
           "id": "entity-1",
+          "name": "Hero",
           "type": "character",
           "assetId": "asset-character-1",
           "transform": {
@@ -43,7 +53,19 @@
             "rotation": [0, 0, 0],
             "scale": 1
           },
+          "action": "talk",
           "animationClip": "idle",
+          "actions": [
+            {
+              "id": "action-1",
+              "type": "wave",
+              "startMs": 1000,
+              "durationMs": 1500,
+              "parameters": {
+                "amplitude": 1.0
+              }
+            }
+          ],
           "expressionTrack": [],
           "voiceTrack": {
             "audioAssetId": "asset-audio-1",
@@ -56,6 +78,9 @@
       ],
       "audioTracks": [
         {
+          "id": "track-music-1",
+          "kind": "music",
+          "label": "Background music",
           "assetId": "asset-music-1",
           "startMs": 0,
           "volume": 0.8,
@@ -66,6 +91,7 @@
       "textTracks": [
         {
           "id": "subtitle-1",
+          "kind": "subtitle",
           "text": "Hello",
           "startMs": 0,
           "endMs": 2000,
@@ -73,6 +99,40 @@
           "style": "subtitle"
         }
       ],
+      "transitionIn": null,
+      "transitionOut": {
+        "type": "fade",
+        "durationMs": 300
+      }
+    },
+    {
+      "id": "scene-2",
+      "name": "Second shot",
+      "durationMs": 3000,
+      "backgroundAssetId": null,
+      "lightingPreset": "studio",
+      "camera": {
+        "preset": "wide",
+        "position": [0, 1, 8],
+        "target": [0, 0, 0]
+      },
+      "entities": [
+        {
+          "id": "entity-2",
+          "type": "character",
+          "assetId": "asset-character-1",
+          "transform": {
+            "position": [1, 0, 0],
+            "rotation": [0, 0, 0],
+            "scale": 1
+          },
+          "animationClip": "idle",
+          "expressionTrack": [],
+          "actions": []
+        }
+      ],
+      "audioTracks": [],
+      "textTracks": [],
       "transitionOut": {
         "type": "cut",
         "durationMs": 0
@@ -80,7 +140,35 @@
     }
   ],
   "timeline": {
-    "sceneOrder": ["scene-1"],
-    "transitions": []
+    "sceneOrder": ["scene-1", "scene-2"],
+    "transitions": [
+      {
+        "fromSceneId": "scene-1",
+        "toSceneId": "scene-2",
+        "type": "fade",
+        "durationMs": 300
+      }
+    ],
+    "markers": [
+      {
+        "id": "marker-1",
+        "label": "Intro",
+        "timeMs": 0
+      }
+    ],
+    "tracks": [
+      {
+        "id": "track-1",
+        "type": "scene",
+        "clips": [
+          {
+            "id": "clip-1",
+            "startMs": 0,
+            "durationMs": 5000,
+            "refId": "scene-1"
+          }
+        ]
+      }
+    ]
   }
 }
