@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 
@@ -28,6 +30,7 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
   final TextEditingController _storyController = TextEditingController();
   final TextEditingController _backendUrlController =
       TextEditingController(text: 'http://127.0.0.1:8000/render');
+  final FlutterTts _tts = FlutterTts();
 
   bool _rendering = false;
   String? _renderError;
@@ -197,6 +200,69 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
     setState(() {});
   }
 
+  Future<void> _importAudio() async {
+    final project = _project;
+    if (project == null) return;
+    final result = await FilePicker.pickFiles(type: FileType.audio);
+    if (result.isEmpty) return;
+    final picked = result.single;
+    final path = picked.path;
+    if (path == null) {
+      _showError('Unable to read the selected audio file');
+      return;
+    }
+    final file = File(path);
+    final size = await file.length();
+    final assetId = 'audio-${project.assets.length + 1}';
+    project.assets.add(<String, dynamic>{
+      'id': assetId,
+      'type': 'audio',
+      'uri': path,
+      'hash': '',
+      'size': size,
+      'license': null,
+    });
+    await _store.saveProject(project);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Imported audio as $assetId')));
+    setState(() {});
+  }
+
+  Future<void> _generateVoice() async {
+    final project = _project;
+    if (project == null) return;
+    final text = _storyController.text.trim();
+    if (text.isEmpty) {
+      _showError('Enter a story or script before generating voice');
+      return;
+    }
+    try {
+      final directory = await getApplicationDocumentsDirectory();
+      final path = '${directory.path}/voice-${project.projectId}.wav';
+      final result = await _tts.synthesizeToFile(text, path);
+      if (result != 1) {
+        throw Exception('Text-to-speech synthesis failed');
+      }
+      final file = File(path);
+      final size = await file.length();
+      final assetId = 'voice-${project.assets.length + 1}';
+      project.assets.add(<String, dynamic>{
+        'id': assetId,
+        'type': 'voice',
+        'uri': path,
+        'hash': '',
+        'size': size,
+        'license': null,
+      });
+      await _store.saveProject(project);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Generated voice as $assetId')));
+      setState(() {});
+    } catch (error) {
+      _showError(error.toString());
+    }
+  }
+
   void _showError(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
@@ -249,6 +315,22 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
                 onPressed: _addScene,
                 icon: const Icon(Icons.add),
                 label: const Text('Add scene'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              OutlinedButton.icon(
+                onPressed: _importAudio,
+                icon: const Icon(Icons.audio_file),
+                label: const Text('Import audio'),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: _generateVoice,
+                icon: const Icon(Icons.record_voice_over),
+                label: const Text('Generate voice'),
               ),
             ],
           ),
