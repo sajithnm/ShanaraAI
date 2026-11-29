@@ -15,6 +15,8 @@ import subprocess
 import tempfile
 import wave
 from pathlib import Path
+
+from .tts import synthesize_speech
 from typing import Any
 
 _RESOLUTIONS = {
@@ -221,7 +223,30 @@ def render_manifest_to_mp4(
             ]
         )
 
-        audio_paths = _collect_audio_paths(manifest, root)
+        # Generate free local TTS audio for scenes that have dialogue but no audio assets.
+        generated_audio: list[Path] = []
+        for index, scene in enumerate(scenes):
+            if not isinstance(scene, dict):
+                continue
+            audio_tracks = scene.get("audioTracks")
+            if isinstance(audio_tracks, list) and audio_tracks:
+                continue
+            dialogue = scene.get("dialogue")
+            if not isinstance(dialogue, str) or not dialogue.strip():
+                text_tracks = scene.get("textTracks")
+                if isinstance(text_tracks, list) and text_tracks:
+                    first = text_tracks[0]
+                    if isinstance(first, dict) and isinstance(first.get("text"), str):
+                        dialogue = first["text"]
+            if isinstance(dialogue, str) and dialogue.strip():
+                tts_path = temp / f"tts_{index}.wav"
+                try:
+                    synthesize_speech(dialogue, tts_path)
+                    generated_audio.append(tts_path)
+                except Exception:
+                    pass
+
+        audio_paths = _collect_audio_paths(manifest, root) + generated_audio
         if audio_paths:
             audio_path = temp / "audio.wav"
             _mix_audio(audio_paths, audio_path)
