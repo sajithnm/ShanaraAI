@@ -68,6 +68,10 @@ def validate_manifest(manifest: Any) -> list[str]:
     if not isinstance(title, str) or not title.strip():
         errors.append("title must be a non-empty string")
 
+    story = manifest.get("story")
+    if story is not None and not isinstance(story, str):
+        errors.append("story must be a string or null")
+
     settings = manifest.get("settings")
     if not isinstance(settings, dict):
         errors.append("settings must be an object")
