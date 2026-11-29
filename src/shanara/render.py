@@ -150,14 +150,30 @@ def render_manifest_to_mp4(
                 if isinstance(first, dict) and isinstance(first.get("name"), str):
                     text = f"{title}\n{first['name']}"
 
+            dialogue = scene.get("dialogue")
+            if not isinstance(dialogue, str):
+                text_tracks = scene.get("textTracks")
+                if isinstance(text_tracks, list) and text_tracks:
+                    first_track = text_tracks[0]
+                    if isinstance(first_track, dict) and isinstance(first_track.get("text"), str):
+                        dialogue = first_track["text"]
+            subtitle = dialogue if isinstance(dialogue, str) else text
+
             color = _SCENE_COLORS[index % len(_SCENE_COLORS)]
             text_file = temp / f"scene_{index}.txt"
             text_file.write_text(text, encoding="utf-8")
+            subtitle_file = temp / f"subtitle_{index}.txt"
+            subtitle_file.write_text(str(subtitle), encoding="utf-8")
 
             segment = temp / f"segment_{index}.mp4"
+            camera = scene.get("camera") if isinstance(scene.get("camera"), dict) else {}
+            preset = str(camera.get("preset", "medium"))
             filters = [
+                f"zoompan=z='min(zoom+0.0008,1.12)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={width}x{height}",
                 f"drawtext=textfile={text_file}:fontcolor=white:fontsize={max(24, height // 24)}:"
-                f"x=(w-text_w)/2:y=(h-text_h)/2:line_spacing=12"
+                f"x=(w-text_w)/2:y=(h-text_h)/2:line_spacing=12",
+                f"drawtext=textfile={subtitle_file}:fontcolor=yellow:fontsize={max(18, height // 32)}:"
+                f"x=(w-text_w)/2:y=h-text_h-40:line_spacing=8",
             ]
             if duration >= 1.0:
                 filters.append("fade=t=in:st=0:d=0.5")
