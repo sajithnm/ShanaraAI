@@ -8,6 +8,17 @@
     "aspectRatio": "16:9"
   },
   "assets": [],
+  "characters": [
+    {
+      "id": "mimi",
+      "name": "Mimi",
+      "skinColor": "#fde68a",
+      "shirtColor": "#6366f1",
+      "pantsColor": "#1e40af",
+      "eyeColor": "#111827",
+      "mouthColor": "#7f1d1d"
+    }
+  ],
   "story": "Mimi found a shimmering rainbow behind the old oak tree.\n\nShe followed the rainbow through the whispering forest.\n\nThe rainbow led Mimi to a hidden castle made of clouds.\n\nInside the castle, a friendly dragon guarded a chest of glowing stars.\n\nMimi shared the stars with all her friends, and the rainbow smiled.",
   "scenes": [
     {
@@ -16,11 +27,22 @@
       "title": "Scene 1",
       "visualDescription": "Mimi found a shimmering rainbow behind the old oak tree.",
       "character": "Mimi",
-      "action": "Narrate",
+      "characterId": "mimi",
+      "characterProfile": {
+        "id": "mimi",
+        "name": "Mimi",
+        "skinColor": "#fde68a",
+        "shirtColor": "#6366f1",
+        "pantsColor": "#1e40af",
+        "eyeColor": "#111827",
+        "mouthColor": "#7f1d1d"
+      },
+      "action": "Wave",
+      "expression": "happy",
       "background": "Generated story background",
       "backgroundPrompt": "Mimi found a shimmering rainbow behind the old oak tree. preschool cartoon background",
       "dialogue": "Mimi found a shimmering rainbow behind the old oak tree.",
-      "durationMs": 2000,
+      "durationMs": 2500,
       "backgroundAssetId": null,
       "lightingPreset": "studio",
       "camera": {
@@ -55,11 +77,22 @@
       "title": "Scene 2",
       "visualDescription": "She followed the rainbow through the whispering forest.",
       "character": "Mimi",
-      "action": "Narrate",
+      "characterId": "mimi",
+      "characterProfile": {
+        "id": "mimi",
+        "name": "Mimi",
+        "skinColor": "#fde68a",
+        "shirtColor": "#6366f1",
+        "pantsColor": "#1e40af",
+        "eyeColor": "#111827",
+        "mouthColor": "#7f1d1d"
+      },
+      "action": "Dance",
+      "expression": "excited",
       "background": "Generated story background",
       "backgroundPrompt": "She followed the rainbow through the whispering forest. preschool cartoon background",
       "dialogue": "She followed the rainbow through the whispering forest.",
-      "durationMs": 2000,
+      "durationMs": 2500,
       "backgroundAssetId": null,
       "lightingPreset": "studio",
       "camera": {
@@ -94,11 +127,22 @@
       "title": "Scene 3",
       "visualDescription": "The rainbow led Mimi to a hidden castle made of clouds.",
       "character": "Mimi",
-      "action": "Narrate",
+      "characterId": "mimi",
+      "characterProfile": {
+        "id": "mimi",
+        "name": "Mimi",
+        "skinColor": "#fde68a",
+        "shirtColor": "#6366f1",
+        "pantsColor": "#1e40af",
+        "eyeColor": "#111827",
+        "mouthColor": "#7f1d1d"
+      },
+      "action": "Jump",
+      "expression": "surprised",
       "background": "Generated story background",
       "backgroundPrompt": "The rainbow led Mimi to a hidden castle made of clouds. preschool cartoon background",
       "dialogue": "The rainbow led Mimi to a hidden castle made of clouds.",
-      "durationMs": 2000,
+      "durationMs": 2500,
       "backgroundAssetId": null,
       "lightingPreset": "studio",
       "camera": {
@@ -133,11 +177,22 @@
       "title": "Scene 4",
       "visualDescription": "Inside the castle, a friendly dragon guarded a chest of glowing stars.",
       "character": "Mimi",
-      "action": "Narrate",
+      "characterId": "mimi",
+      "characterProfile": {
+        "id": "mimi",
+        "name": "Mimi",
+        "skinColor": "#fde68a",
+        "shirtColor": "#6366f1",
+        "pantsColor": "#1e40af",
+        "eyeColor": "#111827",
+        "mouthColor": "#7f1d1d"
+      },
+      "action": "Point",
+      "expression": "happy",
       "background": "Generated story background",
       "backgroundPrompt": "Inside the castle, a friendly dragon guarded a chest of glowing stars. preschool cartoon background",
       "dialogue": "Inside the castle, a friendly dragon guarded a chest of glowing stars.",
-      "durationMs": 2000,
+      "durationMs": 2500,
       "backgroundAssetId": null,
       "lightingPreset": "studio",
       "camera": {
@@ -172,11 +227,22 @@
       "title": "Scene 5",
       "visualDescription": "Mimi shared the stars with all her friends, and the rainbow smiled.",
       "character": "Mimi",
-      "action": "Narrate",
+      "characterId": "mimi",
+      "characterProfile": {
+        "id": "mimi",
+        "name": "Mimi",
+        "skinColor": "#fde68a",
+        "shirtColor": "#6366f1",
+        "pantsColor": "#1e40af",
+        "eyeColor": "#111827",
+        "mouthColor": "#7f1d1d"
+      },
+      "action": "Idle",
+      "expression": "neutral",
       "background": "Generated story background",
       "backgroundPrompt": "Mimi shared the stars with all her friends, and the rainbow smiled. preschool cartoon background",
       "dialogue": "Mimi shared the stars with all her friends, and the rainbow smiled.",
-      "durationMs": 2000,
+      "durationMs": 2500,
       "backgroundAssetId": null,
       "lightingPreset": "studio",
       "camera": {

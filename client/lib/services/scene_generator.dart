@@ -24,6 +24,7 @@ class SceneGenerator {
         'visualDescription': text,
         'character': 'Narrator',
         'action': 'Narrate the scene',
+        'expression': 'happy',
         'background': 'Generated story background',
         'backgroundPrompt': text,
         'cameraPreset': 'medium',

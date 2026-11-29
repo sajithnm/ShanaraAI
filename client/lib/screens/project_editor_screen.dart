@@ -172,6 +172,7 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
       'backgroundAssetId': null,
       'backgroundPrompt': 'colorful cartoon scene',
       'lightingPreset': 'studio',
+      'expression': 'neutral',
       'camera': <String, dynamic>{
         'preset': 'medium',
         'position': <double>[0, 0, 5],
