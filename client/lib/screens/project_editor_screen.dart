@@ -176,6 +176,8 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
       'audioTracks': <dynamic>[],
       'textTracks': <dynamic>[],
       'transitionOut': <String, dynamic>{'type': 'cut', 'durationMs': 0},
+      'cameraPreset': 'medium',
+      'transitionType': 'cut',
     });
     project.timeline['sceneOrder'] = project.scenes.map((scene) => scene['id']).toList();
     setState(() {});
@@ -308,6 +310,23 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
             controller: _titleController,
             decoration: const InputDecoration(labelText: 'Project title'),
           ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            value: _project?.settings.aspectRatio ?? '16:9',
+            decoration: const InputDecoration(labelText: 'Aspect ratio'),
+            items: const <String>['16:9', '9:16', '1:1', '4:3']
+                .map((value) => DropdownMenuItem<String>(value: value, child: Text(value)))
+                .toList(),
+            onChanged: (value) {
+              if (value == null || _project == null) return;
+              _project!.settings = ProjectSettings(
+                resolution: _project!.settings.resolution,
+                fps: _project!.settings.fps,
+                aspectRatio: value,
+              );
+              setState(() {});
+            },
+          ),
           const SizedBox(height: 16),
           TextField(
             controller: _storyController,
@@ -392,6 +411,38 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
                       initialValue: _sceneField(i, 'background'),
                       decoration: const InputDecoration(labelText: 'Background'),
                       onChanged: (value) => _updateSceneField(i, 'background', value),
+                    ),
+                    DropdownButtonFormField<String>(
+                      value: _sceneField(i, 'cameraPreset').isEmpty ? 'medium' : _sceneField(i, 'cameraPreset'),
+                      decoration: const InputDecoration(labelText: 'Camera preset'),
+                      items: const <String>['wide', 'medium', 'close', 'zoom']
+                          .map((value) => DropdownMenuItem<String>(value: value, child: Text(value)))
+                          .toList(),
+                      onChanged: (value) {
+                        if (value == null) return;
+                        final project = _project;
+                        if (project == null) return;
+                        final scene = project.scenes[i] as Map<String, dynamic>;
+                        final camera = Map<String, dynamic>.from(scene['camera'] as Map);
+                        camera['preset'] = value;
+                        scene['camera'] = camera;
+                        _updateSceneField(i, 'cameraPreset', value);
+                      },
+                    ),
+                    DropdownButtonFormField<String>(
+                      value: _sceneField(i, 'transitionType').isEmpty ? 'cut' : _sceneField(i, 'transitionType'),
+                      decoration: const InputDecoration(labelText: 'Transition'),
+                      items: const <String>['cut', 'fade', 'dissolve']
+                          .map((value) => DropdownMenuItem<String>(value: value, child: Text(value)))
+                          .toList(),
+                      onChanged: (value) {
+                        if (value == null) return;
+                        final project = _project;
+                        if (project == null) return;
+                        final scene = project.scenes[i] as Map<String, dynamic>;
+                        scene['transitionOut'] = <String, dynamic>{'type': value, 'durationMs': 500};
+                        _updateSceneField(i, 'transitionType', value);
+                      },
                     ),
                     TextFormField(
                       initialValue: _sceneField(i, 'dialogue'),

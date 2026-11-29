@@ -25,6 +25,8 @@ class SceneGenerator {
         'character': 'Narrator',
         'action': 'Narrate the scene',
         'background': 'Generated story background',
+        'cameraPreset': 'medium',
+        'transitionType': 'cut',
         'dialogue': text,
         'durationMs': 5000,
         'backgroundAssetId': null,
