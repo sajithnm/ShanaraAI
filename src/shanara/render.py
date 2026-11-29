@@ -223,51 +223,144 @@ def render_manifest_to_mp4(
             ]
         )
 
-        # Generate free local TTS audio for scenes that have dialogue but no audio assets.
-        generated_audio: list[Path] = []
+        # Build one audio segment per scene so speech and silence are sequenced,
+        # rather than overlapping all tracks at the start of the video.
+        assets = {asset.get("id"): asset for asset in manifest.get("assets", []) if isinstance(asset, dict)}
+        scene_audio_paths: list[Path] = []
+
         for index, scene in enumerate(scenes):
             if not isinstance(scene, dict):
                 continue
+            duration_ms = scene.get("durationMs", 5000)
+            if not isinstance(duration_ms, int) or duration_ms <= 0:
+                duration_ms = 5000
+            duration = duration_ms / 1000.0
+
+            audio_files: list[Path] = []
             audio_tracks = scene.get("audioTracks")
-            if isinstance(audio_tracks, list) and audio_tracks:
-                continue
+            if isinstance(audio_tracks, list):
+                for track in audio_tracks:
+                    if not isinstance(track, dict):
+                        continue
+                    asset = assets.get(track.get("assetId"))
+                    if not isinstance(asset, dict):
+                        continue
+                    path = _resolve_asset_path(root, str(asset.get("uri", "")))
+                    if path is not None:
+                        audio_files.append(path)
+
             dialogue = scene.get("dialogue")
-            if not isinstance(dialogue, str) or not dialogue.strip():
+            if not audio_files and (not isinstance(dialogue, str) or not dialogue.strip()):
                 text_tracks = scene.get("textTracks")
                 if isinstance(text_tracks, list) and text_tracks:
                     first = text_tracks[0]
                     if isinstance(first, dict) and isinstance(first.get("text"), str):
                         dialogue = first["text"]
-            if isinstance(dialogue, str) and dialogue.strip():
+            if not audio_files and isinstance(dialogue, str) and dialogue.strip():
                 tts_path = temp / f"tts_{index}.wav"
                 try:
                     synthesize_speech(dialogue, tts_path)
-                    generated_audio.append(tts_path)
+                    audio_files.append(tts_path)
                 except Exception:
                     pass
 
-        audio_paths = _collect_audio_paths(manifest, root) + generated_audio
-        if audio_paths:
-            audio_path = temp / "audio.wav"
-            _mix_audio(audio_paths, audio_path)
-            _run_ffmpeg(
-                [
-                    "-i",
-                    str(video_path),
-                    "-i",
-                    str(audio_path),
-                    "-c:v",
-                    "copy",
-                    "-c:a",
-                    "aac",
-                    "-b:a",
-                    "128k",
-                    "-shortest",
-                    str(output),
-                ]
-            )
-        else:
-            output.write_bytes(video_path.read_bytes())
+            scene_audio = temp / f"scene_audio_{index}.wav"
+            if audio_files:
+                if len(audio_files) == 1:
+                    _run_ffmpeg(
+                        [
+                            "-i",
+                            str(audio_files[0]),
+                            "-af",
+                            f"apad=whole_dur={duration:.3f}",
+                            "-t",
+                            f"{duration:.3f}",
+                            "-ar",
+                            "48000",
+                            "-ac",
+                            "2",
+                            str(scene_audio),
+                        ]
+                    )
+                else:
+                    args: list[str] = []
+                    for audio_file in audio_files:
+                        args.extend(["-i", str(audio_file)])
+                    filter_complex = (
+                        "".join(f"[{i}:a]" for i in range(len(audio_files)))
+                        + f"amix=inputs={len(audio_files)}:duration=longest:dropout_transition=2,"
+                        + f"apad=whole_dur={duration:.3f}[aout]"
+                    )
+                    args.extend(
+                        [
+                            "-filter_complex",
+                            filter_complex,
+                            "-map",
+                            "[aout]",
+                            "-t",
+                            f"{duration:.3f}",
+                            "-ar",
+                            "48000",
+                            "-ac",
+                            "2",
+                            str(scene_audio),
+                        ]
+                    )
+                    _run_ffmpeg(args)
+            else:
+                _run_ffmpeg(
+                    [
+                        "-f",
+                        "lavfi",
+                        "-i",
+                        "anullsrc=r=48000:cl=stereo",
+                        "-t",
+                        f"{duration:.3f}",
+                        "-ar",
+                        "48000",
+                        "-ac",
+                        "2",
+                        str(scene_audio),
+                    ]
+                )
+            scene_audio_paths.append(scene_audio)
+
+        audio_list = temp / "audio_concat.txt"
+        audio_list.write_text(
+            "".join("file '%s'\n" % path.as_posix() for path in scene_audio_paths),
+            encoding="utf-8",
+        )
+        final_audio = temp / "final_audio.wav"
+        _run_ffmpeg(
+            [
+                "-f",
+                "concat",
+                "-safe",
+                "0",
+                "-i",
+                str(audio_list),
+                "-c",
+                "copy",
+                str(final_audio),
+            ]
+        )
+
+        _run_ffmpeg(
+            [
+                "-i",
+                str(video_path),
+                "-i",
+                str(final_audio),
+                "-c:v",
+                "copy",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "128k",
+                "-shortest",
+                str(output),
+            ]
+        )
 
     if not output.is_file() or output.stat().st_size == 0:
         raise RenderError("render did not produce an output file")
