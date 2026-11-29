@@ -200,6 +200,23 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
     setState(() {});
   }
 
+  void _updateSceneField(int index, String field, String value) {
+    final project = _project;
+    if (project == null) return;
+    (project.scenes[index] as Map<String, dynamic>)[field] = value;
+    if (field == 'title') {
+      (project.scenes[index] as Map<String, dynamic>)['name'] = value;
+    }
+    setState(() {});
+  }
+
+  String _sceneField(int index, String field) {
+    final project = _project;
+    if (project == null) return '';
+    final value = (project.scenes[index] as Map<String, dynamic>)[field];
+    return value is String ? value : '';
+  }
+
   Future<void> _importAudio() async {
     final project = _project;
     if (project == null) return;
@@ -349,6 +366,40 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('Scene ${i + 1}', style: Theme.of(context).textTheme.titleSmall),
+                    TextFormField(
+                      initialValue: _sceneField(i, 'title'),
+                      decoration: const InputDecoration(labelText: 'Title'),
+                      onChanged: (value) => _updateSceneField(i, 'title', value),
+                    ),
+                    TextFormField(
+                      initialValue: _sceneField(i, 'visualDescription'),
+                      decoration: const InputDecoration(labelText: 'Visual description'),
+                      minLines: 2,
+                      maxLines: 4,
+                      onChanged: (value) => _updateSceneField(i, 'visualDescription', value),
+                    ),
+                    TextFormField(
+                      initialValue: _sceneField(i, 'character'),
+                      decoration: const InputDecoration(labelText: 'Character'),
+                      onChanged: (value) => _updateSceneField(i, 'character', value),
+                    ),
+                    TextFormField(
+                      initialValue: _sceneField(i, 'action'),
+                      decoration: const InputDecoration(labelText: 'Action'),
+                      onChanged: (value) => _updateSceneField(i, 'action', value),
+                    ),
+                    TextFormField(
+                      initialValue: _sceneField(i, 'background'),
+                      decoration: const InputDecoration(labelText: 'Background'),
+                      onChanged: (value) => _updateSceneField(i, 'background', value),
+                    ),
+                    TextFormField(
+                      initialValue: _sceneField(i, 'dialogue'),
+                      decoration: const InputDecoration(labelText: 'Dialogue'),
+                      minLines: 2,
+                      maxLines: 4,
+                      onChanged: (value) => _updateSceneField(i, 'dialogue', value),
+                    ),
                     TextFormField(
                       initialValue: (project.scenes[i] as Map<String, dynamic>)['durationMs'].toString(),
                       decoration: const InputDecoration(labelText: 'Duration (ms)'),

@@ -20,6 +20,12 @@ class SceneGenerator {
       scenes.add(<String, dynamic>{
         'id': 'scene-$sceneNumber',
         'name': 'Scene $sceneNumber',
+        'title': 'Scene $sceneNumber',
+        'visualDescription': text,
+        'character': 'Narrator',
+        'action': 'Narrate the scene',
+        'background': 'Generated story background',
+        'dialogue': text,
         'durationMs': 5000,
         'backgroundAssetId': null,
         'lightingPreset': 'studio',
