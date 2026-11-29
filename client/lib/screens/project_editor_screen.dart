@@ -312,6 +312,7 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
           ),
           const SizedBox(height: 8),
           DropdownButtonFormField<String>(
+            // ignore: deprecated_member_use
             value: _project?.settings.aspectRatio ?? '16:9',
             decoration: const InputDecoration(labelText: 'Aspect ratio'),
             items: const <String>['16:9', '9:16', '1:1', '4:3']
@@ -413,6 +414,7 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
                       onChanged: (value) => _updateSceneField(i, 'background', value),
                     ),
                     DropdownButtonFormField<String>(
+                      // ignore: deprecated_member_use
                       value: _sceneField(i, 'cameraPreset').isEmpty ? 'medium' : _sceneField(i, 'cameraPreset'),
                       decoration: const InputDecoration(labelText: 'Camera preset'),
                       items: const <String>['wide', 'medium', 'close', 'zoom']
@@ -430,6 +432,7 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
                       },
                     ),
                     DropdownButtonFormField<String>(
+                      // ignore: deprecated_member_use
                       value: _sceneField(i, 'transitionType').isEmpty ? 'cut' : _sceneField(i, 'transitionType'),
                       decoration: const InputDecoration(labelText: 'Transition'),
                       items: const <String>['cut', 'fade', 'dissolve']
