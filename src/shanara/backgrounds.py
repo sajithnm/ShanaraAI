@@ -84,3 +84,48 @@ def generate_background(prompt: str, width: int, height: int, output_path: str |
 
     image.save(output)
     return output
+
+
+class BackgroundLibraryError(ValueError):
+    pass
+
+
+class BackgroundLibraryStore:
+    def __init__(self, root="background_library"):
+        self.root = Path(root)
+
+    def _safe_id(self, background_id):
+        import re
+        if not isinstance(background_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", background_id):
+            raise BackgroundLibraryError("invalid background id")
+        return background_id
+
+    def _path(self, background_id):
+        return self.root / f"{self._safe_id(background_id)}.png"
+
+    def list_ids(self):
+        if not self.root.exists():
+            return []
+        return sorted(p.stem for p in self.root.glob("*.png"))
+
+    def save(self, background_id, image_path):
+        background_id = self._safe_id(background_id)
+        source = Path(image_path)
+        if not source.is_file():
+            raise BackgroundLibraryError("background image not found")
+        self.root.mkdir(parents=True, exist_ok=True)
+        import shutil
+        shutil.copyfile(source, self._path(background_id))
+        return background_id
+
+    def get(self, background_id):
+        path = self._path(background_id)
+        if not path.is_file():
+            raise FileNotFoundError(f"background not found: {background_id}")
+        return path
+
+    def delete(self, background_id):
+        path = self._path(background_id)
+        if not path.is_file():
+            raise FileNotFoundError(f"background not found: {background_id}")
+        path.unlink()

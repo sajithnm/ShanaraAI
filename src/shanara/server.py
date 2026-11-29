@@ -11,6 +11,10 @@ from typing import Any
 
 from .manifest import validate_manifest
 from .render import RenderError, render_manifest_to_mp4
+from .backgrounds import BackgroundError, generate_background, BackgroundLibraryStore
+
+
+BACKGROUND_STORE = BackgroundLibraryStore()
 
 
 class RenderRequestHandler(BaseHTTPRequestHandler):
@@ -20,9 +24,48 @@ class RenderRequestHandler(BaseHTTPRequestHandler):
         if self.path == "/health":
             self._send_json(HTTPStatus.OK, {"status": "ok"})
             return
+        if self.path == "/backgrounds":
+            self._send_json(HTTPStatus.OK, {"backgrounds": BACKGROUND_STORE.list_ids()})
+            return
+        if self.path.startswith("/backgrounds/"):
+            background_id = self.path.split("/", 2)[-1]
+            try:
+                path = BACKGROUND_STORE.get(background_id)
+            except FileNotFoundError:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "background not found"})
+                return
+            data = path.read_bytes()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
 
     def do_POST(self) -> None:  # noqa: N802
+        if self.path == "/backgrounds/generate":
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length)
+            try:
+                payload = json.loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "invalid JSON"})
+                return
+            prompt = payload.get("prompt", "")
+            width = int(payload.get("width", 1280))
+            height = int(payload.get("height", 720))
+            background_id = payload.get("id") or f"bg-{len(BACKGROUND_STORE.list_ids()) + 1}"
+            try:
+                output = Path(tempfile.mkdtemp()) / f"{background_id}.png"
+                generate_background(prompt, width, height, output)
+                BACKGROUND_STORE.save(background_id, output)
+            except (BackgroundError, ValueError) as error:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
+                return
+            self._send_json(HTTPStatus.OK, {"id": background_id, "width": width, "height": height})
+            return
+
         if self.path != "/render":
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
             return
