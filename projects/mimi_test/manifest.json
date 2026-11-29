@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 2,
+  "projectId": "mimi-magic-rainbow",
+  "title": "Mimi Magic Rainbow",
+  "settings": {
+    "resolution": "1080p",
+    "fps": 30,
+    "aspectRatio": "16:9"
+  },
+  "assets": [],
+  "story": "Mimi found a shimmering rainbow behind the old oak tree.\n\nShe followed the rainbow through the whispering forest.\n\nThe rainbow led Mimi to a hidden castle made of clouds.\n\nInside the castle, a friendly dragon guarded a chest of glowing stars.\n\nMimi shared the stars with all her friends, and the rainbow smiled.",
+  "scenes": [
+    {
+      "id": "scene-1",
+      "name": "Scene 1",
+      "title": "Scene 1",
+      "visualDescription": "Mimi found a shimmering rainbow behind the old oak tree.",
+      "character": "Mimi",
+      "action": "Narrate the scene",
+      "background": "Generated story background",
+      "dialogue": "Mimi found a shimmering rainbow behind the old oak tree.",
+      "durationMs": 4000,
+      "backgroundAssetId": null,
+      "lightingPreset": "studio",
+      "camera": {
+        "preset": "medium",
+        "position": [
+          0,
+          0,
+          5
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ]
+      },
+      "entities": [],
+      "audioTracks": [],
+      "textTracks": [
+        {
+          "kind": "subtitle",
+          "text": "Mimi found a shimmering rainbow behind the old oak tree."
+        }
+      ],
+      "transitionOut": {
+        "type": "fade",
+        "durationMs": 500
+      }
+    },
+    {
+      "id": "scene-2",
+      "name": "Scene 2",
+      "title": "Scene 2",
+      "visualDescription": "She followed the rainbow through the whispering forest.",
+      "character": "Mimi",
+      "action": "Narrate the scene",
+      "background": "Generated story background",
+      "dialogue": "She followed the rainbow through the whispering forest.",
+      "durationMs": 4000,
+      "backgroundAssetId": null,
+      "lightingPreset": "studio",
+      "camera": {
+        "preset": "medium",
+        "position": [
+          0,
+          0,
+          5
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ]
+      },
+      "entities": [],
+      "audioTracks": [],
+      "textTracks": [
+        {
+          "kind": "subtitle",
+          "text": "She followed the rainbow through the whispering forest."
+        }
+      ],
+      "transitionOut": {
+        "type": "fade",
+        "durationMs": 500
+      }
+    },
+    {
+      "id": "scene-3",
+      "name": "Scene 3",
+      "title": "Scene 3",
+      "visualDescription": "The rainbow led Mimi to a hidden castle made of clouds.",
+      "character": "Mimi",
+      "action": "Narrate the scene",
+      "background": "Generated story background",
+      "dialogue": "The rainbow led Mimi to a hidden castle made of clouds.",
+      "durationMs": 4000,
+      "backgroundAssetId": null,
+      "lightingPreset": "studio",
+      "camera": {
+        "preset": "medium",
+        "position": [
+          0,
+          0,
+          5
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ]
+      },
+      "entities": [],
+      "audioTracks": [],
+      "textTracks": [
+        {
+          "kind": "subtitle",
+          "text": "The rainbow led Mimi to a hidden castle made of clouds."
+        }
+      ],
+      "transitionOut": {
+        "type": "fade",
+        "durationMs": 500
+      }
+    },
+    {
+      "id": "scene-4",
+      "name": "Scene 4",
+      "title": "Scene 4",
+      "visualDescription": "Inside the castle, a friendly dragon guarded a chest of glowing stars.",
+      "character": "Mimi",
+      "action": "Narrate the scene",
+      "background": "Generated story background",
+      "dialogue": "Inside the castle, a friendly dragon guarded a chest of glowing stars.",
+      "durationMs": 4000,
+      "backgroundAssetId": null,
+      "lightingPreset": "studio",
+      "camera": {
+        "preset": "medium",
+        "position": [
+          0,
+          0,
+          5
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ]
+      },
+      "entities": [],
+      "audioTracks": [],
+      "textTracks": [
+        {
+          "kind": "subtitle",
+          "text": "Inside the castle, a friendly dragon guarded a chest of glowing stars."
+        }
+      ],
+      "transitionOut": {
+        "type": "fade",
+        "durationMs": 500
+      }
+    },
+    {
+      "id": "scene-5",
+      "name": "Scene 5",
+      "title": "Scene 5",
+      "visualDescription": "Mimi shared the stars with all her friends, and the rainbow smiled.",
+      "character": "Mimi",
+      "action": "Narrate the scene",
+      "background": "Generated story background",
+      "dialogue": "Mimi shared the stars with all her friends, and the rainbow smiled.",
+      "durationMs": 4000,
+      "backgroundAssetId": null,
+      "lightingPreset": "studio",
+      "camera": {
+        "preset": "medium",
+        "position": [
+          0,
+          0,
+          5
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ]
+      },
+      "entities": [],
+      "audioTracks": [],
+      "textTracks": [
+        {
+          "kind": "subtitle",
+          "text": "Mimi shared the stars with all her friends, and the rainbow smiled."
+        }
+      ],
+      "transitionOut": {
+        "type": "fade",
+        "durationMs": 500
+      }
+    }
+  ],
+  "timeline": {
+    "sceneOrder": [
+      "scene-1",
+      "scene-2",
+      "scene-3",
+      "scene-4",
+      "scene-5"
+    ],
+    "transitions": [],
+    "markers": [],
+    "tracks": []
+  }
+}
