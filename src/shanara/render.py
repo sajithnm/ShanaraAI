@@ -1,16 +1,19 @@
 """Local FFmpeg-based render helpers for Shanara AI Studio.
 
-This module provides a deterministic, dependency-light renderer used for
-development and tests. It is not a replacement for the planned remote render
-worker, but it produces real MP4 output from a valid project manifest.
+This module provides a deterministic renderer used for development, tests, and
+local previews. It produces real MP4 output from a valid project manifest and
+can mix local audio assets when they are available. It is intentionally free of
+paid services and heavy AI dependencies.
 """
 
 from __future__ import annotations
 
 import json
+import math
 import os
 import subprocess
 import tempfile
+import wave
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +29,7 @@ _RESOLUTIONS = {
 }
 
 _SCENE_COLORS = ["#1f2937", "#111827", "#0f172a", "#1e293b", "#312e81"]
+_VISEMES = ["viseme_X", "viseme_A", "viseme_B", "viseme_C", "viseme_D", "viseme_E"]
 
 
 class RenderError(RuntimeError):
@@ -45,13 +49,71 @@ def _run_ffmpeg(args: list[str]) -> None:
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
         text=True,
-        timeout=300,
+        timeout=600,
     )
     if completed.returncode != 0:
         raise RenderError(completed.stderr.strip() or "ffmpeg failed")
 
 
-def render_manifest_to_mp4(manifest: dict[str, Any], output_path: str | Path) -> Path:
+def _resolve_asset_path(asset_root: Path | None, uri: str) -> Path | None:
+    if not uri or uri.startswith(("http://", "https://")):
+        return None
+    path = Path(uri)
+    if not path.is_absolute() and asset_root is not None:
+        path = asset_root / path
+    return path if path.is_file() else None
+
+
+def _collect_audio_paths(manifest: dict[str, Any], asset_root: Path | None) -> list[Path]:
+    assets = {asset.get("id"): asset for asset in manifest.get("assets", []) if isinstance(asset, dict)}
+    paths: list[Path] = []
+    for scene in manifest.get("scenes", []):
+        if not isinstance(scene, dict):
+            continue
+        for track in scene.get("audioTracks", []) or []:
+            if not isinstance(track, dict):
+                continue
+            asset_id = track.get("assetId")
+            asset = assets.get(asset_id) if isinstance(asset_id, str) else None
+            if asset is None:
+                continue
+            path = _resolve_asset_path(asset_root, str(asset.get("uri", "")))
+            if path is not None:
+                paths.append(path)
+    return paths
+
+
+def _mix_audio(audio_paths: list[Path], output: Path) -> None:
+    if not audio_paths:
+        return
+    if len(audio_paths) == 1:
+        _run_ffmpeg(["-i", str(audio_paths[0]), "-ar", "48000", "-ac", "2", str(output)])
+        return
+    args: list[str] = []
+    for path in audio_paths:
+        args.extend(["-i", str(path)])
+    filter_inputs = "".join(f"[{i}:a]" for i in range(len(audio_paths)))
+    args.extend(
+        [
+            "-filter_complex",
+            f"{filter_inputs}amix=inputs={len(audio_paths)}:duration=longest:dropout_transition=2[aout]",
+            "-map",
+            "[aout]",
+            "-ar",
+            "48000",
+            "-ac",
+            "2",
+            str(output),
+        ]
+    )
+    _run_ffmpeg(args)
+
+
+def render_manifest_to_mp4(
+    manifest: dict[str, Any],
+    output_path: str | Path,
+    asset_root: str | Path | None = None,
+) -> Path:
     """Render a manifest to an MP4 file using FFmpeg."""
     if not isinstance(manifest, dict):
         raise RenderError("manifest must be a JSON object")
@@ -62,6 +124,7 @@ def render_manifest_to_mp4(manifest: dict[str, Any], output_path: str | Path) ->
 
     output = Path(output_path)
     output.parent.mkdir(parents=True, exist_ok=True)
+    root = Path(asset_root) if asset_root is not None else None
     width, height = _dimensions(manifest)
     fps = int(manifest.get("settings", {}).get("fps", 30) or 30)
     if fps < 1 or fps > 60:
@@ -92,6 +155,13 @@ def render_manifest_to_mp4(manifest: dict[str, Any], output_path: str | Path) ->
             text_file.write_text(text, encoding="utf-8")
 
             segment = temp / f"segment_{index}.mp4"
+            filters = [
+                f"drawtext=textfile={text_file}:fontcolor=white:fontsize={max(24, height // 24)}:"
+                f"x=(w-text_w)/2:y=(h-text_h)/2:line_spacing=12"
+            ]
+            if duration >= 1.0:
+                filters.append("fade=t=in:st=0:d=0.5")
+                filters.append(f"fade=t=out:st={max(0.0, duration - 0.5):.3f}:d=0.5")
             _run_ffmpeg(
                 [
                     "-f",
@@ -99,16 +169,13 @@ def render_manifest_to_mp4(manifest: dict[str, Any], output_path: str | Path) ->
                     "-i",
                     f"color=c={color}:s={width}x{height}:r={fps}:d={duration:.3f}",
                     "-vf",
-                    (
-                        f"drawtext=textfile={text_file}:fontcolor=white:fontsize={max(24, height // 24)}:"
-                        f"x=(w-text_w)/2:y=(h-text_h)/2:line_spacing=12"
-                    ),
+                    ",".join(filters),
                     "-c:v",
                     "libx264",
                     "-preset",
                     "veryfast",
                     "-crf",
-                    "28",
+                    "26",
                     "-pix_fmt",
                     "yuv420p",
                     "-t",
@@ -123,6 +190,7 @@ def render_manifest_to_mp4(manifest: dict[str, Any], output_path: str | Path) ->
             "".join(f"file '{path.as_posix()}'\n" for path in segment_paths),
             encoding="utf-8",
         )
+        video_path = temp / "video.mp4"
         _run_ffmpeg(
             [
                 "-f",
@@ -133,16 +201,94 @@ def render_manifest_to_mp4(manifest: dict[str, Any], output_path: str | Path) ->
                 str(concat_list),
                 "-c",
                 "copy",
-                str(output),
+                str(video_path),
             ]
         )
+
+        audio_paths = _collect_audio_paths(manifest, root)
+        if audio_paths:
+            audio_path = temp / "audio.wav"
+            _mix_audio(audio_paths, audio_path)
+            _run_ffmpeg(
+                [
+                    "-i",
+                    str(video_path),
+                    "-i",
+                    str(audio_path),
+                    "-c:v",
+                    "copy",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "128k",
+                    "-shortest",
+                    str(output),
+                ]
+            )
+        else:
+            output.write_bytes(video_path.read_bytes())
 
     if not output.is_file() or output.stat().st_size == 0:
         raise RenderError("render did not produce an output file")
     return output
 
 
-def render_project_file(manifest_path: str | Path, output_path: str | Path) -> Path:
+def render_project_file(manifest_path: str | Path, output_path: str | Path, asset_root: str | Path | None = None) -> Path:
     with Path(manifest_path).open("r", encoding="utf-8") as file:
         manifest = json.load(file)
-    return render_manifest_to_mp4(manifest, output_path)
+    return render_manifest_to_mp4(manifest, output_path, asset_root=asset_root)
+
+
+def analyze_audio_visemes(audio_path: str | Path, frame_ms: int = 100) -> list[dict[str, Any]]:
+    """Return a coarse amplitude-based viseme timeline for an audio file."""
+    path = Path(audio_path)
+    if not path.is_file():
+        raise RenderError(f"audio file not found: {path}")
+
+    wav_path = path
+    temp_wav: Path | None = None
+    if path.suffix.lower() != ".wav":
+        temp_wav = path.with_suffix(".analysis.wav")
+        _run_ffmpeg(["-i", str(path), "-ar", "16000", "-ac", "1", str(temp_wav)])
+        wav_path = temp_wav
+
+    try:
+        with wave.open(str(wav_path), "rb") as wav:
+            frame_rate = wav.getframerate()
+            sample_width = wav.getsampwidth()
+            frame_count = wav.getnframes()
+            frames_per_bucket = max(1, int(frame_rate * frame_ms / 1000))
+            visemes: list[dict[str, Any]] = []
+            position = 0
+            while position < frame_count:
+                chunk = wav.readframes(min(frames_per_bucket, frame_count - position))
+                if not chunk:
+                    break
+                if sample_width == 1:
+                    samples = [abs(byte - 128) for byte in chunk]
+                elif sample_width == 2:
+                    import struct
+
+                    samples = [abs(value) for value in struct.unpack("<" + "h" * (len(chunk) // 2), chunk)]
+                else:
+                    samples = [0]
+                rms = math.sqrt(sum(sample * sample for sample in samples) / max(1, len(samples)))
+                normalized = min(1.0, rms / 4000.0)
+                if normalized < 0.05:
+                    viseme = "viseme_X"
+                elif normalized < 0.2:
+                    viseme = "viseme_A"
+                elif normalized < 0.4:
+                    viseme = "viseme_B"
+                elif normalized < 0.6:
+                    viseme = "viseme_C"
+                elif normalized < 0.8:
+                    viseme = "viseme_D"
+                else:
+                    viseme = "viseme_E"
+                visemes.append({"timeMs": int(position / frame_rate * 1000), "viseme": viseme, "level": round(normalized, 3)})
+                position += frames_per_bucket
+            return visemes
+    finally:
+        if temp_wav is not None and temp_wav.exists():
+            temp_wav.unlink()
