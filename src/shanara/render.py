@@ -19,6 +19,7 @@ except Exception:
     _render_scene_frames = None
     _PUPPET_AVAILABLE = False
 from .tts import synthesize_speech
+from .backgrounds import generate_background
 
 
 class RenderError(RuntimeError):
@@ -193,6 +194,28 @@ def render_manifest_to_mp4(manifest, output_path, asset_root=None):
                 except Exception:
                     visemes = []
 
+            # Resolve or generate a background image for this scene.
+            background_image = None
+            assets_local = assets
+            background_asset_id = scene.get("backgroundAssetId")
+            if isinstance(background_asset_id, str):
+                asset = assets_local.get(background_asset_id)
+                if isinstance(asset, dict):
+                    background_image = _resolve_asset_path(root, str(asset.get("uri", "")))
+            if background_image is None:
+                prompt = scene.get("backgroundPrompt")
+                if not isinstance(prompt, str) or not prompt.strip():
+                    prompt = scene.get("visualDescription")
+                if not isinstance(prompt, str) or not prompt.strip():
+                    prompt = scene.get("background")
+                if not isinstance(prompt, str) or not prompt.strip():
+                    prompt = str(scene.get("name") or f"Scene {index + 1}")
+                bg_path = temp / f"background_{index}.png"
+                try:
+                    background_image = generate_background(prompt, width, height, bg_path)
+                except Exception:
+                    background_image = None
+
             dialogue = scene.get("dialogue")
             if not isinstance(dialogue, str):
                 text_tracks = scene.get("textTracks")
@@ -205,7 +228,7 @@ def render_manifest_to_mp4(manifest, output_path, asset_root=None):
             if _PUPPET_AVAILABLE:
                 scene_dir = temp / f"scene_{index}"
                 scene_dir.mkdir(parents=True, exist_ok=True)
-                _render_scene_frames(scene, width, height, fps, duration, visemes, scene_dir)
+                _render_scene_frames(scene, width, height, fps, duration, visemes, scene_dir, background_image=str(background_image) if background_image else None)
                 frame_pattern = scene_dir / "frame_%04d.png"
                 _run_ffmpeg([
                     "-framerate", str(fps),

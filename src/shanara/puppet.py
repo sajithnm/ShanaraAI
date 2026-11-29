@@ -35,6 +35,7 @@ def render_scene_frames(
     duration: float,
     visemes: list[dict[str, Any]] | None = None,
     output_dir: Path | None = None,
+    background_image: str | None = None,
 ) -> list[Path]:
     if Image is None or ImageDraw is None:
         raise RuntimeError("Pillow is required for the 2D puppet renderer")
@@ -58,13 +59,23 @@ def render_scene_frames(
     for frame_index in range(frame_count):
         time_ms = frame_index / fps * 1000.0
         openness = _mouth_openness(visemes, time_ms)
-        image = Image.new("RGB", (width, height), (30, 41, 59))
-        draw = ImageDraw.Draw(image)
-
-        # Simple gradient-like background bands.
-        for y in range(0, height, 40):
-            shade = 30 + (y // 40) * 2
-            draw.rectangle((0, y, width, y + 40), fill=(shade, shade + 10, shade + 20))
+        if background_image:
+            try:
+                image = Image.open(background_image).convert("RGB").resize((width, height))
+            except Exception:
+                image = Image.new("RGB", (width, height), (30, 41, 59))
+                draw = ImageDraw.Draw(image)
+                for y in range(0, height, 40):
+                    shade = 30 + (y // 40) * 2
+                    draw.rectangle((0, y, width, y + 40), fill=(shade, shade + 10, shade + 20))
+        else:
+            image = Image.new("RGB", (width, height), (30, 41, 59))
+            draw = ImageDraw.Draw(image)
+            for y in range(0, height, 40):
+                shade = 30 + (y // 40) * 2
+                draw.rectangle((0, y, width, y + 40), fill=(shade, shade + 10, shade + 20))
+        if 'draw' not in locals():
+            draw = ImageDraw.Draw(image)
 
         cx = width // 2
         base_y = int(height * 0.62)

@@ -166,6 +166,7 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
       'name': 'Scene ${project.scenes.length + 1}',
       'durationMs': 5000,
       'backgroundAssetId': null,
+      'backgroundPrompt': 'colorful cartoon scene',
       'lightingPreset': 'studio',
       'camera': <String, dynamic>{
         'preset': 'medium',
@@ -412,6 +413,13 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
                       initialValue: _sceneField(i, 'background'),
                       decoration: const InputDecoration(labelText: 'Background'),
                       onChanged: (value) => _updateSceneField(i, 'background', value),
+                    ),
+                    TextFormField(
+                      initialValue: _sceneField(i, 'backgroundPrompt'),
+                      decoration: const InputDecoration(labelText: 'Background prompt'),
+                      minLines: 2,
+                      maxLines: 4,
+                      onChanged: (value) => _updateSceneField(i, 'backgroundPrompt', value),
                     ),
                     DropdownButtonFormField<String>(
                       // ignore: deprecated_member_use
