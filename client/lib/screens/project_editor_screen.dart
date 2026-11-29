@@ -10,6 +10,7 @@ import 'package:video_player/video_player.dart';
 
 import '../models/project_manifest.dart';
 import '../services/project_store.dart';
+import '../services/character_library.dart';
 import '../services/scene_generator.dart';
 
 class ProjectEditorScreen extends StatefulWidget {
@@ -24,6 +25,7 @@ class ProjectEditorScreen extends StatefulWidget {
 class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
   final ProjectStore _store = ProjectStore();
   ProjectManifest? _project;
+  List<Map<String, dynamic>> _characters = [];
   bool _loading = true;
   String? _error;
   final TextEditingController _titleController = TextEditingController();
@@ -59,11 +61,13 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
     });
     try {
       final project = await _store.loadProject(widget.projectId);
+      final characters = await CharacterLibrary.list();
       _titleController.text = project.title;
       _storyController.text = (project.data['story'] as String?) ?? '';
       if (!mounted) return;
       setState(() {
         _project = project;
+        _characters = characters;
         _loading = false;
       });
     } catch (error) {
@@ -408,6 +412,28 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
                       initialValue: _sceneField(i, 'action'),
                       decoration: const InputDecoration(labelText: 'Action'),
                       onChanged: (value) => _updateSceneField(i, 'action', value),
+                    ),
+                    DropdownButtonFormField<String>(
+                      // ignore: deprecated_member_use
+                      value: _sceneField(i, 'characterId').isEmpty ? null : _sceneField(i, 'characterId'),
+                      decoration: const InputDecoration(labelText: 'Character'),
+                      items: _characters
+                          .map((c) => DropdownMenuItem<String>(
+                                value: c['id'] as String,
+                                child: Text(c['name'] as String? ?? c['id'] as String),
+                              ))
+                          .toList(),
+                      onChanged: (value) {
+                        if (value == null) return;
+                        final project = _project;
+                        if (project == null) return;
+                        final scene = project.scenes[i] as Map<String, dynamic>;
+                        scene['characterId'] = value;
+                        final char = _characters.firstWhere((c) => c['id'] == value, orElse: () => <String, dynamic>{});
+                        scene['characterProfile'] = Map<String, dynamic>.from(char);
+                        scene['character'] = char['name'] ?? value;
+                        setState(() {});
+                      },
                     ),
                     TextFormField(
                       initialValue: _sceneField(i, 'background'),

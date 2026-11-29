@@ -194,6 +194,17 @@ def render_manifest_to_mp4(manifest, output_path, asset_root=None):
                 except Exception:
                     visemes = []
 
+            character = scene.get("characterProfile")
+            if not isinstance(character, dict):
+                character_id = scene.get("characterId")
+                if not isinstance(character_id, str):
+                    character_id = scene.get("character")
+                if isinstance(character_id, str):
+                    for candidate in manifest.get("characters", []):
+                        if isinstance(candidate, dict) and candidate.get("id") == character_id:
+                            character = candidate
+                            break
+
             # Resolve or generate a background image for this scene.
             background_image = None
             assets_local = assets
@@ -228,7 +239,7 @@ def render_manifest_to_mp4(manifest, output_path, asset_root=None):
             if _PUPPET_AVAILABLE:
                 scene_dir = temp / f"scene_{index}"
                 scene_dir.mkdir(parents=True, exist_ok=True)
-                _render_scene_frames(scene, width, height, fps, duration, visemes, scene_dir, background_image=str(background_image) if background_image else None)
+                _render_scene_frames(scene, width, height, fps, duration, visemes, scene_dir, background_image=str(background_image) if background_image else None, character=character)
                 frame_pattern = scene_dir / "frame_%04d.png"
                 _run_ffmpeg([
                     "-framerate", str(fps),

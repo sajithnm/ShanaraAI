@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/project_manifest.dart';
 import '../services/project_store.dart';
 import 'project_editor_screen.dart';
+import 'character_library_screen.dart';
 
 class ProjectListScreen extends StatefulWidget {
   const ProjectListScreen({super.key});
@@ -112,7 +113,17 @@ class _ProjectListScreenState extends State<ProjectListScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Shanara AI Studio')),
+      appBar: AppBar(
+        title: const Text('Shanara AI Studio'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.people),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const CharacterLibraryScreen()),
+            ),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton(
         onPressed: _createProject,
         child: const Icon(Icons.add),

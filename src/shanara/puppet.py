@@ -15,6 +15,17 @@ except Exception:  # pragma: no cover - optional dependency
     Image = None
     ImageDraw = None
 
+def _hex_to_rgb(value, default):
+    if not isinstance(value, str) or not value.startswith('#') or len(value) not in (4, 7):
+        return default
+    value = value.lstrip('#')
+    if len(value) == 3:
+        value = ''.join(ch * 2 for ch in value)
+    try:
+        return tuple(int(value[i:i+2], 16) for i in (0, 2, 4))
+    except ValueError:
+        return default
+
 
 def _mouth_openness(visemes: list[dict[str, Any]], time_ms: float) -> float:
     if not visemes:
@@ -36,6 +47,7 @@ def render_scene_frames(
     visemes: list[dict[str, Any]] | None = None,
     output_dir: Path | None = None,
     background_image: str | None = None,
+    character: dict[str, Any] | None = None,
 ) -> list[Path]:
     if Image is None or ImageDraw is None:
         raise RuntimeError("Pillow is required for the 2D puppet renderer")
@@ -77,38 +89,45 @@ def render_scene_frames(
         if 'draw' not in locals():
             draw = ImageDraw.Draw(image)
 
+        character = character if isinstance(character, dict) else {}
+        skin = _hex_to_rgb(character.get("skinColor"), (253, 230, 138))
+        shirt = _hex_to_rgb(character.get("shirtColor"), (99, 102, 241))
+        pants = _hex_to_rgb(character.get("pantsColor"), (30, 64, 175))
+        eye = _hex_to_rgb(character.get("eyeColor"), (17, 24, 39))
+        mouth_color = _hex_to_rgb(character.get("mouthColor"), (127, 29, 29))
+
         cx = width // 2
         base_y = int(height * 0.62)
         bob = int(6 * (1 + (frame_index % 20) / 20.0)) if "dance" in action.lower() else 0
         cy = base_y - bob
 
         # Body
-        draw.ellipse((cx - 45, cy - 30, cx + 45, cy + 90), fill=(99, 102, 241))
+        draw.ellipse((cx - 45, cy - 30, cx + 45, cy + 90), fill=shirt)
         # Head
-        draw.ellipse((cx - 55, cy - 150, cx + 55, cy - 40), fill=(253, 230, 138))
+        draw.ellipse((cx - 55, cy - 150, cx + 55, cy - 40), fill=skin)
         # Eyes
         blink = (frame_index % 45) in (0, 1)
         eye_height = 2 if blink else 12
-        draw.ellipse((cx - 28, cy - 115, cx - 8, cy - 115 + eye_height), fill=(17, 24, 39))
-        draw.ellipse((cx + 8, cy - 115, cx + 28, cy - 115 + eye_height), fill=(17, 24, 39))
+        draw.ellipse((cx - 28, cy - 115, cx - 8, cy - 115 + eye_height), fill=eye)
+        draw.ellipse((cx + 8, cy - 115, cx + 28, cy - 115 + eye_height), fill=eye)
         # Mouth
         mouth_height = int(4 + openness * 22)
-        draw.ellipse((cx - 14, cy - 88, cx + 14, cy - 88 + mouth_height), fill=(127, 29, 29))
+        draw.ellipse((cx - 14, cy - 88, cx + 14, cy - 88 + mouth_height), fill=mouth_color)
 
         # Arms
         arm_y = cy - 10
         if "wave" in action.lower():
-            draw.line((cx - 45, arm_y, cx - 95, arm_y - 40), fill=(253, 230, 138), width=12)
+            draw.line((cx - 45, arm_y, cx - 95, arm_y - 40), fill=skin, width=12)
         elif "dance" in action.lower():
-            draw.line((cx - 45, arm_y, cx - 90, arm_y - 20), fill=(253, 230, 138), width=12)
-            draw.line((cx + 45, arm_y, cx + 90, arm_y - 20), fill=(253, 230, 138), width=12)
+            draw.line((cx - 45, arm_y, cx - 90, arm_y - 20), fill=skin, width=12)
+            draw.line((cx + 45, arm_y, cx + 90, arm_y - 20), fill=skin, width=12)
         else:
-            draw.line((cx - 45, arm_y, cx - 80, arm_y + 40), fill=(253, 230, 138), width=12)
-            draw.line((cx + 45, arm_y, cx + 80, arm_y + 40), fill=(253, 230, 138), width=12)
+            draw.line((cx - 45, arm_y, cx - 80, arm_y + 40), fill=skin, width=12)
+            draw.line((cx + 45, arm_y, cx + 80, arm_y + 40), fill=skin, width=12)
 
         # Legs
-        draw.line((cx - 20, cy + 90, cx - 35, cy + 160), fill=(30, 64, 175), width=14)
-        draw.line((cx + 20, cy + 90, cx + 35, cy + 160), fill=(30, 64, 175), width=14)
+        draw.line((cx - 20, cy + 90, cx - 35, cy + 160), fill=pants, width=14)
+        draw.line((cx + 20, cy + 90, cx + 35, cy + 160), fill=pants, width=14)
 
         # Text
         draw.text((40, 40), title, fill=(255, 255, 255))
