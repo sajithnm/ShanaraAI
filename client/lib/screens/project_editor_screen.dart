@@ -198,7 +198,7 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
     });
     try {
       final bytes = await file.readAsBytes();
-      final savedPath = await FilePicker.platform.saveFile(
+      final savedPath = await FilePicker.saveFile(
         dialogTitle: 'Save rendered video',
         fileName: 'shanara-output.mp4',
         type: FileType.custom,
