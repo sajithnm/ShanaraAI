@@ -112,6 +112,10 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
     project.timeline['sceneOrder'] = project.scenes.map((scene) => scene['id']).toList();
     project.data['story'] = _storyController.text;
     setState(() {});
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Generated ${project.scenes.length} scene(s)')),
+    );
   }
 
   Future<void> _renderVideo() async {
@@ -152,12 +156,20 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
         _videoController = controller;
         _rendering = false;
       });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Rendered video: ${file.path}')),
+      );
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _renderError = error.toString();
         _rendering = false;
       });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Render failed: $error')),
+      );
     }
   }
 
@@ -180,7 +192,17 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
       },
       'entities': <dynamic>[],
       'audioTracks': <dynamic>[],
-      'textTracks': <dynamic>[],
+      'textTracks': <dynamic>[
+        <String, dynamic>{
+          'id': 'subtitle-$sceneId',
+          'kind': 'subtitle',
+          'text': '',
+          'startMs': 0,
+          'endMs': 5000,
+          'position': 'bottom',
+          'style': 'default',
+        }
+      ],
       'transitionOut': <String, dynamic>{'type': 'cut', 'durationMs': 0},
       'cameraPreset': 'medium',
       'transitionType': 'cut',
@@ -205,6 +227,14 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
     final duration = int.tryParse(value);
     if (duration == null || duration <= 0) return;
     (project.scenes[index] as Map<String, dynamic>)['durationMs'] = duration;
+    final textTracks = (project.scenes[index] as Map<String, dynamic>)['textTracks'];
+    if (textTracks is List) {
+      for (final track in textTracks) {
+        if (track is Map<String, dynamic>) {
+          track['endMs'] = duration;
+        }
+      }
+    }
     setState(() {});
   }
 

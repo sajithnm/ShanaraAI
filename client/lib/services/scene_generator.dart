@@ -42,8 +42,13 @@ class SceneGenerator {
         'audioTracks': <dynamic>[],
         'textTracks': <dynamic>[
           <String, dynamic>{
+            'id': 'subtitle-$sceneNumber',
             'kind': 'subtitle',
             'text': text,
+            'startMs': 0,
+            'endMs': 5000,
+            'position': 'bottom',
+            'style': 'default',
           }
         ],
         'transitionOut': <String, dynamic>{'type': 'cut', 'durationMs': 0},
