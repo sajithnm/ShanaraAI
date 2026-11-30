@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import select
+import socket
 import tempfile
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -39,7 +41,10 @@ class RenderRequestHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "image/png")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
-            self.wfile.write(data)
+            try:
+                self.wfile.write(data)
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                pass
             return
         self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
 
@@ -83,10 +88,20 @@ class RenderRequestHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": "invalid manifest", "details": errors})
             return
 
+        def client_disconnected() -> bool:
+            try:
+                readable, _, _ = select.select([self.request], [], [], 0)
+                if not readable:
+                    return False
+                peeked = self.request.recv(1, socket.MSG_PEEK)
+                return peeked == b""
+            except (OSError, ValueError):
+                return True
+
         try:
             with tempfile.TemporaryDirectory(prefix="shanara-job-") as temp_dir:
                 output = Path(temp_dir) / "output.mp4"
-                render_manifest_to_mp4(manifest, output)
+                render_manifest_to_mp4(manifest, output, is_cancelled=client_disconnected)
                 data = output.read_bytes()
         except RenderError as error:
             self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(error)})
@@ -100,7 +115,10 @@ class RenderRequestHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Content-Disposition", 'attachment; filename="shanara-output.mp4"')
         self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            return
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A003
         return
@@ -111,7 +129,10 @@ class RenderRequestHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass
 
 
 def run_server(host: str = "0.0.0.0", port: int = 8000) -> None:

@@ -78,21 +78,24 @@ def render_scene_frames(
     eye = _hex_to_rgb(character.get("eyeColor"), (17, 24, 39))
     mouth_color = _hex_to_rgb(character.get("mouthColor"), (127, 29, 29))
 
+    # Load the background once per scene instead of reopening/resizing it for
+    # every frame. This is the main render-time bottleneck.
+    if background_image:
+        try:
+            _background = Image.open(background_image).convert("RGB").resize((width, height))
+        except Exception:
+            _background = None
+    else:
+        _background = None
+
     frames = []
     for frame_index in range(frame_count):
         time_ms = frame_index / fps * 1000.0
         openness = _mouth_openness(visemes, time_ms)
         phase = frame_index / max(1, frame_count - 1)
 
-        if background_image:
-            try:
-                image = Image.open(background_image).convert("RGB").resize((width, height))
-            except Exception:
-                image = Image.new("RGB", (width, height), (30, 41, 59))
-                draw = ImageDraw.Draw(image)
-                for y in range(0, height, 40):
-                    shade = 30 + (y // 40) * 2
-                    draw.rectangle((0, y, width, y + 40), fill=(shade, shade + 10, shade + 20))
+        if _background is not None:
+            image = _background.copy()
         else:
             image = Image.new("RGB", (width, height), (30, 41, 59))
             draw = ImageDraw.Draw(image)

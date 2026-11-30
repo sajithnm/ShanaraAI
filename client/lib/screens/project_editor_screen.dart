@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -131,11 +132,13 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
       await _store.saveProject(project);
 
       final uri = Uri.parse(_backendUrlController.text.trim());
-      final response = await http.post(
-        uri,
-        headers: <String, String>{'Content-Type': 'application/json'},
-        body: jsonEncode(project.toJson()),
-      );
+      final response = await http
+          .post(
+            uri,
+            headers: <String, String>{'Content-Type': 'application/json'},
+            body: jsonEncode(project.toJson()),
+          )
+          .timeout(const Duration(minutes: 10));
 
       if (response.statusCode != 200) {
         throw Exception('Render failed: HTTP ${response.statusCode} ${response.body}');
@@ -159,6 +162,16 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Rendered video: ${file.path}')),
+      );
+    } on TimeoutException {
+      if (!mounted) return;
+      setState(() {
+        _renderError = 'Render timed out after 10 minutes';
+        _rendering = false;
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Render timed out after 10 minutes')),
       );
     } catch (error) {
       if (!mounted) return;

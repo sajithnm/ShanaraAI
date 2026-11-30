@@ -155,7 +155,7 @@ def _render_segment_ffmpeg(temp, index, scene, width, height, fps, duration, tex
     return segment
 
 
-def render_manifest_to_mp4(manifest, output_path, asset_root=None):
+def render_manifest_to_mp4(manifest, output_path, asset_root=None, is_cancelled=None):
     if not isinstance(manifest, dict):
         raise RenderError("manifest must be a JSON object")
     scenes = manifest.get("scenes")
@@ -178,6 +178,8 @@ def render_manifest_to_mp4(manifest, output_path, asset_root=None):
         scene_audio_paths = []
 
         for index, scene in enumerate(scenes):
+            if callable(is_cancelled) and is_cancelled():
+                raise RenderError("render cancelled by client")
             if not isinstance(scene, dict):
                 raise RenderError(f"scene {index} must be an object")
             duration_ms = scene.get("durationMs", 5000)
