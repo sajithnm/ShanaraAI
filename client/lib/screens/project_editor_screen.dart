@@ -201,8 +201,6 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
       final savedPath = await FilePicker.saveFile(
         dialogTitle: 'Save rendered video',
         fileName: 'shanara-output.mp4',
-        type: FileType.custom,
-        allowedExtensions: const <String>['mp4'],
         bytes: bytes,
       );
       if (!mounted) return;
