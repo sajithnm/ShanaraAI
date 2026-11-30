@@ -206,7 +206,7 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
         bytes: bytes,
       );
       if (!mounted) return;
-      if (savedPath == null || savedPath.isEmpty) {
+      if (savedPath == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Save cancelled')),
         );
