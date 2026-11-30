@@ -237,24 +237,23 @@ def render_manifest_to_mp4(manifest, output_path, asset_root=None, is_cancelled=
             subtitle = dialogue if isinstance(dialogue, str) else str(scene.get("name") or f"Scene {index + 1}")
             text = str(scene.get("name") or f"Scene {index + 1}")
 
+            if not _PUPPET_AVAILABLE:
+                raise RenderError("Pillow is required to render characters and backgrounds")
             segment = temp / f"segment_{index}.mp4"
-            if _PUPPET_AVAILABLE:
-                scene_dir = temp / f"scene_{index}"
-                scene_dir.mkdir(parents=True, exist_ok=True)
-                _render_scene_frames(scene, width, height, fps, duration, visemes, scene_dir, background_image=str(background_image) if background_image else None, character=character)
-                frame_pattern = scene_dir / "frame_%04d.png"
-                _run_ffmpeg([
-                    "-framerate", str(fps),
-                    "-i", str(frame_pattern),
-                    "-c:v", "libx264",
-                    "-preset", "veryfast",
-                    "-crf", "26",
-                    "-pix_fmt", "yuv420p",
-                    "-t", f"{duration:.3f}",
-                    str(segment),
-                ])
-            else:
-                segment = _render_segment_ffmpeg(temp, index, scene, width, height, fps, duration, text, subtitle)
+            scene_dir = temp / f"scene_{index}"
+            scene_dir.mkdir(parents=True, exist_ok=True)
+            _render_scene_frames(scene, width, height, fps, duration, visemes, scene_dir, background_image=str(background_image) if background_image else None, character=character)
+            frame_pattern = scene_dir / "frame_%04d.png"
+            _run_ffmpeg([
+                "-framerate", str(fps),
+                "-i", str(frame_pattern),
+                "-c:v", "libx264",
+                "-preset", "veryfast",
+                "-crf", "26",
+                "-pix_fmt", "yuv420p",
+                "-t", f"{duration:.3f}",
+                str(segment),
+            ])
             segment_paths.append(segment)
 
             scene_audio = temp / f"scene_audio_{index}.wav"

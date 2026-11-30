@@ -1,0 +1,3 @@
+# Python dependencies for the Shanara render server and tests.
+# System dependency: ffmpeg (and, for TTS, espeak-ng) must be installed separately.
+Pillow>=10.0.0

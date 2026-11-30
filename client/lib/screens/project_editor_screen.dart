@@ -36,6 +36,7 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
   final FlutterTts _tts = FlutterTts();
 
   bool _rendering = false;
+  bool _savingVideo = false;
   String? _renderError;
   VideoPlayerController? _videoController;
   File? _videoFile;
@@ -183,6 +184,46 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Render failed: $error')),
       );
+    }
+  }
+
+  Future<void> _saveVideo() async {
+    final file = _videoFile;
+    if (file == null) {
+      _showError('Render a video before saving');
+      return;
+    }
+    setState(() {
+      _savingVideo = true;
+    });
+    try {
+      final bytes = await file.readAsBytes();
+      final savedPath = await FilePicker.platform.saveFile(
+        dialogTitle: 'Save rendered video',
+        fileName: 'shanara-output.mp4',
+        type: FileType.custom,
+        allowedExtensions: const <String>['mp4'],
+        bytes: bytes,
+      );
+      if (!mounted) return;
+      if (savedPath == null || savedPath.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Save cancelled')),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Saved video: $savedPath')),
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
+      _showError('Save failed: $error');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _savingVideo = false;
+        });
+      }
     }
   }
 
@@ -602,6 +643,18 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
                     ),
                   ),
               ],
+            ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              onPressed: _savingVideo ? null : _saveVideo,
+              icon: _savingVideo
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.download),
+              label: Text(_savingVideo ? 'Saving...' : 'Save / Download MP4'),
             ),
           ],
         ],
