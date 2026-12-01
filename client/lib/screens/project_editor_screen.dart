@@ -111,7 +111,7 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
       _showError('Enter a story or script before generating scenes');
       return;
     }
-    final scenes = SceneGenerator.generate(story);
+    final scenes = SceneGenerator.generate(story, characters: _characters);
     project.scenes
       ..clear()
       ..addAll(scenes);

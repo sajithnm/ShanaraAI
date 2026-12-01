@@ -89,12 +89,75 @@ def _collect_scene_audio(scene, assets, asset_root, temp, index):
                 dialogue = first["text"]
     if not audio_files and isinstance(dialogue, str) and dialogue.strip():
         tts_path = temp / f"tts_{index}.wav"
+        voice, speed = _voice_for_scene(scene)
         try:
-            synthesize_speech(dialogue, tts_path)
+            synthesize_speech(dialogue, tts_path, voice=voice, speed=speed)
             audio_files.append(tts_path)
         except Exception:
             pass
+
+    # Optional procedural ambient music (free, local) mixed at low level.
+    if True:
+        music_path = temp / f"music_{index}.wav"
+        try:
+            generate_ambient_music(duration, music_path)
+            audio_files.append(music_path)
+        except Exception:
+            pass
+
     return audio_files, dialogue
+
+
+def _voice_for_scene(scene):
+    if not isinstance(scene, dict):
+        return "en", 150
+    if scene.get("isNarration"):
+        return "en", 150
+    character = scene.get("characterProfile")
+    if not isinstance(character, dict):
+        return "en", 150
+    voice_profile = character.get("voiceProfile")
+    if isinstance(voice_profile, dict):
+        voice = voice_profile.get("voice")
+        speed = voice_profile.get("speed")
+        if isinstance(voice, str) and voice.strip():
+            try:
+                return voice, int(speed) if speed is not None else 175
+            except (TypeError, ValueError):
+                return voice, 175
+    character_type = str(character.get("type") or "").lower()
+    if character_type == "child":
+        return "en+f3", 185
+    if character_type in ("lady", "adult"):
+        return "en+f2", 165
+    if character_type == "man":
+        return "en+m3", 160
+    return "en", 175
+
+
+def generate_ambient_music(duration, output_path):
+    import math, struct, wave
+
+    output = Path(output_path)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    frame_rate = 22050
+    frame_count = max(1, int(duration * frame_rate))
+    with wave.open(str(output), "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(frame_rate)
+        for i in range(frame_count):
+            t = i / frame_rate
+            # Simple quiet ambient chord.
+            value = 0.08 * (
+                math.sin(2 * math.pi * 220 * t)
+                + 0.5 * math.sin(2 * math.pi * 330 * t)
+                + 0.25 * math.sin(2 * math.pi * 440 * t)
+            )
+            sample = int(max(-1.0, min(1.0, value)) * 32767)
+            wav.writeframes(struct.pack("<h", sample))
+    return output
+
 
 
 def _mix_scene_audio(audio_files, duration, output):
