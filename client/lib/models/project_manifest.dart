@@ -1,7 +1,7 @@
 class ProjectSettings {
   const ProjectSettings({
     this.resolution = '1080p',
-    this.fps = 30,
+    this.fps = 24,
     this.aspectRatio = '16:9',
   });
 

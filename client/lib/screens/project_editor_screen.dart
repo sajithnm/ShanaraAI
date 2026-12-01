@@ -15,6 +15,7 @@ import 'character_creation_screen.dart';
 import 'character_import_screen.dart';
 import '../services/project_store.dart';
 import '../services/character_library.dart';
+import '../services/share_service.dart';
 import '../services/scene_generator.dart';
 
 class ProjectEditorScreen extends StatefulWidget {
@@ -404,6 +405,19 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
     setState(() {});
   }
 
+  Future<void> _shareVideo() async {
+    final file = _videoFile;
+    if (file == null) return;
+    try {
+      await ShareService.shareFile(file.path);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Share sheet opened')));
+    } catch (error) {
+      if (!mounted) return;
+      _showError('Share failed: $error');
+    }
+  }
+
   void _showError(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
@@ -702,6 +716,12 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
                     )
                   : const Icon(Icons.download),
               label: Text(_savingVideo ? 'Saving...' : 'Save / Download MP4'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _videoFile == null ? null : _shareVideo,
+              icon: const Icon(Icons.share),
+              label: const Text('Share MP4'),
             ),
           ],
         ],

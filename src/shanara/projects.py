@@ -27,7 +27,7 @@ from .manifest import (
 _PROJECT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 _DEFAULT_SETTINGS = {
     "resolution": "1080p",
-    "fps": 30,
+    "fps": 24,
     "aspectRatio": "16:9",
 }
 
