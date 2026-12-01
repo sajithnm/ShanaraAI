@@ -63,7 +63,7 @@ class _CharacterLibraryScreenState extends State<CharacterLibraryScreen> {
   Future<void> _editCharacter(Character character) async {
     final result = character.imported
         ? await Navigator.of(context).push<Character>(
-            MaterialPageRoute(builder: (_) => const CharacterImportScreen()),
+            MaterialPageRoute(builder: (_) => CharacterImportScreen(characterId: character.id)),
           )
         : await Navigator.of(context).push<Character>(
             MaterialPageRoute(builder: (_) => CharacterCreationScreen(characterId: character.id)),

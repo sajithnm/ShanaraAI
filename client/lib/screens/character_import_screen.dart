@@ -8,7 +8,9 @@ import '../models/character.dart';
 import '../services/character_library.dart';
 
 class CharacterImportScreen extends StatefulWidget {
-  const CharacterImportScreen({super.key});
+  const CharacterImportScreen({this.characterId, super.key});
+
+  final String? characterId;
 
   @override
   State<CharacterImportScreen> createState() => _CharacterImportScreenState();
@@ -19,9 +21,36 @@ class _CharacterImportScreenState extends State<CharacterImportScreen> {
   final TextEditingController _nameController = TextEditingController();
   String _type = 'child';
   bool _saving = false;
+  bool _loading = true;
   double _scale = 1.0;
   double _offsetX = 0.0;
   double _offsetY = 0.0;
+  String? _existingImagePath;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (widget.characterId != null) {
+      final map = await CharacterLibrary.load(widget.characterId!);
+      if (map != null) {
+        _nameController.text = map['name'] as String? ?? '';
+        _type = map['type'] as String? ?? 'child';
+        _existingImagePath = map['imagePath'] as String?;
+        _scale = (map['imageScale'] as num?)?.toDouble() ?? 1.0;
+        _offsetX = (map['imageOffsetX'] as num?)?.toDouble() ?? 0.0;
+        _offsetY = (map['imageOffsetY'] as num?)?.toDouble() ?? 0.0;
+        if (_existingImagePath != null && File(_existingImagePath!).existsSync()) {
+          _pickedFile = File(_existingImagePath!);
+        }
+      }
+    }
+    if (!mounted) return;
+    setState(() => _loading = false);
+  }
 
   Future<void> _pickImage() async {
     final result = await FilePicker.pickFiles(type: FileType.image);
@@ -47,11 +76,15 @@ class _CharacterImportScreenState extends State<CharacterImportScreen> {
       final root = await getApplicationDocumentsDirectory();
       final charDir = Directory('${root.path}/characters');
       if (!await charDir.exists()) await charDir.create(recursive: true);
-      final id = name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
+      final id = widget.characterId ?? (name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').isEmpty
+          ? 'imported-${DateTime.now().millisecondsSinceEpoch}'
+          : name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-'));
       final safeId = id.isEmpty ? 'imported-${DateTime.now().millisecondsSinceEpoch}' : id;
       final ext = file.path.split('.').last.toLowerCase();
       final copied = File('${charDir.path}/$safeId.$ext');
-      await file.copy(copied.path);
+      if (file.path != copied.path) {
+        await file.copy(copied.path);
+      }
 
       final character = Character(
         id: safeId,
@@ -85,6 +118,9 @@ class _CharacterImportScreenState extends State<CharacterImportScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Import Character Image')),
       body: ListView(
