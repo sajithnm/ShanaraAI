@@ -35,6 +35,9 @@ class _VideoStudioScreenState extends State<VideoStudioScreen> {
   String? _renderError;
   int _selectedScene = 0;
   Timer? _autosaveTimer;
+  Map<String, String> _thumbnailFiles = <String, String>{};
+  http.Client? _renderClient;
+  bool _cancelRequested = false;
   final TextEditingController _backendUrlController =
       TextEditingController(text: 'http://127.0.0.1:8000/render');
 
@@ -75,6 +78,7 @@ class _VideoStudioScreenState extends State<VideoStudioScreen> {
         _loading = false;
       });
       _selectScene(0);
+      _loadThumbnails();
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -82,6 +86,67 @@ class _VideoStudioScreenState extends State<VideoStudioScreen> {
         _loading = false;
       });
     }
+  }
+
+  String get _backendBase => _backendUrlController.text.trim().replaceAll(RegExp(r'/render/?$'), '');
+
+  Future<void> _loadThumbnails() async {
+    final project = _project;
+    if (project == null) return;
+    try {
+      final response = await http.get(Uri.parse('$_backendBase/thumbnails/${widget.projectId}/thumbnails.json'));
+      if (response.statusCode != 200) return;
+      final data = jsonDecode(response.body) as List<dynamic>;
+      final map = <String, String>{};
+      for (final item in data) {
+        if (item is Map<String, dynamic>) {
+          final sceneId = item['sceneId']?.toString();
+          final file = item['file']?.toString();
+          if (sceneId != null && file != null && file.isNotEmpty) {
+            map[sceneId] = file;
+          }
+        }
+      }
+      if (!mounted) return;
+      setState(() => _thumbnailFiles = map);
+    } catch (_) {
+      // Thumbnails are optional; ignore fetch failures.
+    }
+  }
+
+  void _moveScene(int from, int to) {
+    final project = _project;
+    if (project == null) return;
+    if (from < 0 || to < 0 || from >= project.scenes.length || to >= project.scenes.length) return;
+    final scene = project.scenes.removeAt(from);
+    project.scenes.insert(to, scene);
+    _selectedScene = to;
+    _selectScene(to);
+    _scheduleAutosave();
+    setState(() {});
+  }
+
+  void _duplicateScene(int index) {
+    final project = _project;
+    if (project == null || index < 0 || index >= project.scenes.length) return;
+    final original = Map<String, dynamic>.from(project.scenes[index] as Map<String, dynamic>);
+    original['id'] = 'scene-${project.scenes.length + 1}';
+    original['name'] = 'Scene ${project.scenes.length + 1}';
+    project.scenes.insert(index + 1, original);
+    _selectedScene = index + 1;
+    _selectScene(_selectedScene);
+    _scheduleAutosave();
+    setState(() {});
+  }
+
+  void _deleteScene(int index) {
+    final project = _project;
+    if (project == null || project.scenes.length <= 1) return;
+    project.scenes.removeAt(index);
+    if (_selectedScene >= project.scenes.length) _selectedScene = project.scenes.length - 1;
+    _selectScene(_selectedScene);
+    _scheduleAutosave();
+    setState(() {});
   }
 
   void _selectScene(int index) {
@@ -142,8 +207,13 @@ class _VideoStudioScreenState extends State<VideoStudioScreen> {
       if (regenerate != null && regenerate.isNotEmpty) {
         manifest['regenerateSceneIds'] = regenerate.toList();
       }
+      _cancelRequested = false;
+      _renderClient = http.Client();
       final uri = Uri.parse(_backendUrlController.text.trim());
-      final response = await http.post(uri, headers: <String, String>{'Content-Type': 'application/json'}, body: jsonEncode(manifest)).timeout(const Duration(minutes: 15));
+      final request = http.Request('POST', uri)..headers['Content-Type'] = 'application/json'..body = jsonEncode(manifest);
+      final streamed = await _renderClient!.send(request);
+      if (_cancelRequested) throw Exception('Render cancelled');
+      final response = await http.Response.fromStream(streamed).timeout(const Duration(minutes: 15));
       if (response.statusCode != 200) {
         throw Exception('Render failed: HTTP ${response.statusCode} ${response.body}');
       }
@@ -170,6 +240,9 @@ class _VideoStudioScreenState extends State<VideoStudioScreen> {
         _rendering = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Render failed: $error')));
+    } finally {
+      _renderClient?.close();
+      _renderClient = null;
     }
   }
 
@@ -259,6 +332,20 @@ class _VideoStudioScreenState extends State<VideoStudioScreen> {
             FilledButton.icon(onPressed: _rendering ? null : () => _render(), icon: _rendering ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.movie), label: Text(_rendering ? 'Rendering...' : 'Render full video')),
             const SizedBox(width: 8),
             OutlinedButton.icon(onPressed: _rendering ? null : _regenerateSelectedScene, icon: const Icon(Icons.refresh), label: const Text('Regenerate scene')),
+            if (_rendering) ...[
+              const SizedBox(width: 8),
+              OutlinedButton.icon(onPressed: () {
+                _cancelRequested = true;
+                _renderClient?.close();
+              }, icon: const Icon(Icons.cancel), label: const Text('Cancel')),
+            ],
+          ]),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, children: [
+            OutlinedButton.icon(onPressed: _selectedScene > 0 ? () => _moveScene(_selectedScene, _selectedScene - 1) : null, icon: const Icon(Icons.arrow_upward), label: const Text('Move up')),
+            OutlinedButton.icon(onPressed: (_project != null && _selectedScene < _project!.scenes.length - 1) ? () => _moveScene(_selectedScene, _selectedScene + 1) : null, icon: const Icon(Icons.arrow_downward), label: const Text('Move down')),
+            OutlinedButton.icon(onPressed: () => _duplicateScene(_selectedScene), icon: const Icon(Icons.copy), label: const Text('Duplicate')),
+            OutlinedButton.icon(onPressed: (_project != null && _project!.scenes.length > 1) ? () => _deleteScene(_selectedScene) : null, icon: const Icon(Icons.delete_outline), label: const Text('Delete')),
           ]),
           if (_renderError != null) ...[
             const SizedBox(height: 8),
@@ -295,8 +382,18 @@ class _VideoStudioScreenState extends State<VideoStudioScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          if (_thumbnailFiles[scene['id']?.toString()] != null)
+                            SizedBox(
+                              height: 40,
+                              child: Image.network(
+                                '$_backendBase/thumbnails/${widget.projectId}/${_thumbnailFiles[scene['id']?.toString()]}',
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) => const Icon(Icons.image_not_supported),
+                              ),
+                            )
+                          else
+                            const SizedBox(height: 40, child: Icon(Icons.movie_creation_outlined)),
                           Text('Scene ${index + 1}', style: Theme.of(context).textTheme.labelMedium),
-                          Text((scene['dialogue'] as String? ?? '').substring(0, ((scene['dialogue'] as String?) ?? '').length.clamp(0, 24)), style: Theme.of(context).textTheme.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
                           Text('${scene['durationMs']} ms', style: Theme.of(context).textTheme.bodySmall),
                           Text((scene['character'] as String?) ?? '', style: Theme.of(context).textTheme.bodySmall),
                         ],
