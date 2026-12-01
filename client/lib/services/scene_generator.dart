@@ -28,10 +28,19 @@ class SceneGenerator {
       if (text.isEmpty) continue;
       final sceneNumber = startIndex + scenes.length + 1;
       final detected = _detectCharacters(text, knownNames);
-      if (detected.isNotEmpty) {
-        lastCharacter = detected.first;
+      final knownDetected = detected.where((name) => knownNames.contains(name)).toList();
+      if (knownDetected.isNotEmpty) {
+        lastCharacter = knownDetected.first;
       }
-      final primary = detected.isNotEmpty ? detected.first : lastCharacter;
+      String primary = lastCharacter;
+      if (text.toLowerCase().contains('the end')) {
+        primary = 'Narrator';
+      } else if (knownDetected.isNotEmpty) {
+        primary = knownDetected.first;
+      } else if (detected.isNotEmpty && !const <String>{'She', 'He', 'They', 'Her', 'His', 'The', 'One', 'Suddenly', 'Wow', 'Oh', 'End'}.contains(detected.first)) {
+        primary = detected.first;
+        lastCharacter = primary;
+      }
       final quoted = _extractQuoted(text);
       final speaker = quoted.isNotEmpty ? _detectSpeaker(text, detected, lastCharacter) : null;
       final dialogue = quoted.isNotEmpty ? quoted : text;
