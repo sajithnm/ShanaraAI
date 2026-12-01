@@ -41,6 +41,12 @@ jobs:
         working-directory: client
         run: flutter build apk --debug
 
+      - name: APK checksum
+        working-directory: client
+        run: |
+          sha256sum build/app/outputs/flutter-apk/app-debug.apk
+          ls -lh build/app/outputs/flutter-apk/app-debug.apk
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
