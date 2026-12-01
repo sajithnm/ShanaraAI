@@ -214,6 +214,32 @@ class CharacterLibraryStore:
         _atomic_write_json(self._character_path(character_id), updated)
         return updated
 
+    def search_characters(self, query: str = "") -> list[dict[str, Any]]:
+        """Return characters whose name or tags match query (case-insensitive)."""
+        needle = str(query or "").strip().lower()
+        characters = self.list_characters()
+        if not needle:
+            return characters
+        result = []
+        for character in characters:
+            haystack = " ".join(
+                [
+                    str(character.get("name", "")),
+                    " ".join(str(tag) for tag in character.get("tags", []) or []),
+                    str(character.get("type", "")),
+                ]
+            ).lower()
+            if needle in haystack:
+                result.append(character)
+        return result
+
+    def find_character_by_name(self, name: str) -> dict[str, Any] | None:
+        needle = str(name or "").strip().lower()
+        for character in self.list_characters():
+            if str(character.get("name", "")).strip().lower() == needle:
+                return character
+        return None
+
     def delete_character(
         self, character_id: str, referenced_by: list[str] | None = None
     ) -> dict[str, Any]:

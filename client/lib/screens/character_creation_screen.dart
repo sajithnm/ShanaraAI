@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/character.dart';
 import '../services/character_library.dart';
 import '../widgets/character_preview.dart';
+import '../widgets/color_picker_field.dart';
 
 class CharacterCreationScreen extends StatefulWidget {
   const CharacterCreationScreen({this.characterId, super.key});
@@ -143,14 +144,6 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
     );
   }
 
-  Widget _colorField(String label, TextEditingController controller) {
-    return TextField(
-      controller: controller,
-      decoration: InputDecoration(labelText: label),
-      onChanged: (_) => setState(() {}),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     if (_loading) {
@@ -195,14 +188,14 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
           _dropdown('Accessory', _accessory, const <String>['none', 'bow', 'hat', 'glasses', 'ribbon'], (v) => _accessory = v),
           const SizedBox(height: 16),
           Text('Colors', style: Theme.of(context).textTheme.titleMedium),
-          _colorField('Skin color', _skinController),
-          _colorField('Hair color', _hairController),
-          _colorField('Eye color', _eyeController),
-          _colorField('Mouth color', _mouthController),
-          _colorField('Shirt color', _shirtController),
-          _colorField('Pants color', _pantsController),
-          _colorField('Shoe color', _shoeController),
-          _colorField('Accent color', _accentController),
+          ColorPickerField(label: 'Skin color', controller: _skinController),
+          ColorPickerField(label: 'Hair color', controller: _hairController),
+          ColorPickerField(label: 'Eye color', controller: _eyeController),
+          ColorPickerField(label: 'Mouth color', controller: _mouthController),
+          ColorPickerField(label: 'Shirt color', controller: _shirtController),
+          ColorPickerField(label: 'Pants color', controller: _pantsController),
+          ColorPickerField(label: 'Shoe color', controller: _shoeController),
+          ColorPickerField(label: 'Accent color', controller: _accentController),
           const SizedBox(height: 24),
           FilledButton.icon(
             onPressed: _saving ? null : _save,

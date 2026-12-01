@@ -21,7 +21,18 @@ class Character {
     this.shoeColor = '#111827',
     this.accentColor = '#f59e0b',
     this.previewPath,
-  });
+    this.imagePath,
+    this.parts,
+    this.imageScale = 1.0,
+    this.imageOffsetX = 0.0,
+    this.imageOffsetY = 0.0,
+    this.imported = false,
+    this.animationCapable = true,
+    this.voiceProfile = const <String, dynamic>{'voice': 'en', 'speed': 175, 'pitch': 50},
+    String? createdAt,
+    String? updatedAt,
+  })  : createdAt = createdAt ?? DateTime.now().toIso8601String(),
+        updatedAt = updatedAt ?? DateTime.now().toIso8601String();
 
   final String id;
   String name;
@@ -42,6 +53,16 @@ class Character {
   String shoeColor;
   String accentColor;
   String? previewPath;
+  String? imagePath;
+  Map<String, String>? parts; // head, body, arms, legs image paths
+  double imageScale;
+  double imageOffsetX;
+  double imageOffsetY;
+  bool imported;
+  bool animationCapable;
+  Map<String, dynamic> voiceProfile;
+  String createdAt;
+  String updatedAt;
 
   String get characterType => type;
 
@@ -65,6 +86,16 @@ class Character {
         'shoeColor': shoeColor,
         'accentColor': accentColor,
         'previewPath': previewPath,
+        'imagePath': imagePath,
+        'parts': parts,
+        'imageScale': imageScale,
+        'imageOffsetX': imageOffsetX,
+        'imageOffsetY': imageOffsetY,
+        'imported': imported,
+        'animationCapable': animationCapable,
+        'voiceProfile': voiceProfile,
+        'createdAt': createdAt,
+        'updatedAt': updatedAt,
         // Canonical character-package fields for renderer compatibility.
         'version': 1,
         'modelUri': 'procedural://character/$id',
@@ -111,6 +142,16 @@ class Character {
       shoeColor: json['shoeColor'] as String? ?? '#111827',
       accentColor: json['accentColor'] as String? ?? '#f59e0b',
       previewPath: json['previewPath'] as String? ?? json['previewUri'] as String?,
+      imagePath: json['imagePath'] as String?,
+      parts: (json['parts'] as Map?)?.map((k, v) => MapEntry(k.toString(), v.toString())),
+      imageScale: (json['imageScale'] as num?)?.toDouble() ?? 1.0,
+      imageOffsetX: (json['imageOffsetX'] as num?)?.toDouble() ?? 0.0,
+      imageOffsetY: (json['imageOffsetY'] as num?)?.toDouble() ?? 0.0,
+      imported: json['imported'] as bool? ?? false,
+      animationCapable: json['animationCapable'] as bool? ?? !(json['imported'] as bool? ?? false),
+      voiceProfile: Map<String, dynamic>.from(json['voiceProfile'] as Map? ?? const <String, dynamic>{}),
+      createdAt: json['createdAt'] as String?,
+      updatedAt: json['updatedAt'] as String?,
     );
   }
 

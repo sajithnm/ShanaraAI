@@ -77,6 +77,17 @@ def render_scene_frames(
     pants = _hex_to_rgb(character.get("pantsColor"), (30, 64, 175))
     eye = _hex_to_rgb(character.get("eyeColor"), (17, 24, 39))
     mouth_color = _hex_to_rgb(character.get("mouthColor"), (127, 29, 29))
+    hair_color = _hex_to_rgb(character.get("hairColor"), (120, 53, 15))
+    shoe_color = _hex_to_rgb(character.get("shoeColor"), (17, 24, 39))
+    accent_color = _hex_to_rgb(character.get("accentColor"), (245, 158, 11))
+    body_type = str(character.get("bodyType") or "average").lower()
+    face_shape = str(character.get("faceShape") or "round").lower()
+    hair_style = str(character.get("hairStyle") or "short").lower()
+    eye_style = str(character.get("eyeStyle") or "round").lower()
+    clothing_style = str(character.get("clothingStyle") or "casual").lower()
+    accessory = str(character.get("accessory") or "none").lower()
+    char_type = str(character.get("type") or "child").lower()
+    child = char_type == "child"
 
     # Load the background once per scene instead of reopening/resizing it for
     # every frame. This is the main render-time bottleneck.
@@ -132,13 +143,85 @@ def render_scene_frames(
         # Eye movement.
         look_x = int(4 * math.sin(frame_index * 0.07))
 
-        # Draw body.
-        draw.ellipse((cx - 45, cy - 30, cx + 45, cy + 90), fill=shirt)
-        draw.ellipse((cx - 55, cy - 150, cx + 55, cy - 40), fill=skin)
+        # Body width based on type/shape.
+        body_width = 45
+        if body_type == "slim":
+            body_width = 38
+        elif body_type == "chubby":
+            body_width = 55
+        if child:
+            body_width -= 4
+        head_radius = 52 if child else 48
+        if body_type == "chubby":
+            head_radius += 4
+        if body_type == "slim":
+            head_radius -= 2
+
+        # Clothing shape.
+        if clothing_style == "dress":
+            draw.polygon([(cx, cy - 30), (cx - body_width - 8, cy + 90), (cx + body_width + 8, cy + 90)], fill=shirt)
+        else:
+            draw.ellipse((cx - body_width, cy - 30, cx + body_width, cy + 90), fill=shirt)
+        if clothing_style == "uniform":
+            draw.line((cx, cy - 20, cx, cy + 70), fill=accent_color, width=4)
+            draw.ellipse((cx - 8, cy - 28, cx + 8, cy - 10), fill=accent_color)
+        if clothing_style == "pajamas":
+            for yy in range(cy - 10, cy + 80, 18):
+                draw.line((cx - body_width + 4, yy, cx + body_width - 4, yy), fill=accent_color, width=2)
+
+        # Head shape.
+        if face_shape == "square":
+            draw.rectangle((cx - head_radius, cy - 150, cx + head_radius, cy - 150 + head_radius * 2), fill=skin)
+        elif face_shape == "oval":
+            draw.ellipse((cx - int(head_radius * 0.85), cy - 155, cx + int(head_radius * 0.85), cy - 155 + int(head_radius * 2.1)), fill=skin)
+        else:
+            draw.ellipse((cx - head_radius, cy - 150, cx + head_radius, cy - 40), fill=skin)
+
+        # Hair.
+        if hair_style != "bald":
+            if hair_style == "long":
+                draw.ellipse((cx - head_radius - 4, cy - 165, cx + head_radius + 4, cy - 20), fill=hair_color)
+                draw.ellipse((cx - head_radius + 6, cy - 145, cx + head_radius - 6, cy - 45), fill=skin)
+            elif hair_style == "curly":
+                for i in range(8):
+                    dx = cx - head_radius + (i * (head_radius * 2 // 7))
+                    dy = cy - 150 - (8 if i % 2 == 0 else 0)
+                    draw.ellipse((dx, dy, dx + 24, dy + 24), fill=hair_color)
+                draw.arc((cx - head_radius - 4, cy - 165, cx + head_radius + 4, cy - 40), 180, 360, fill=hair_color, width=14)
+            elif hair_style == "pigtails":
+                draw.arc((cx - head_radius - 4, cy - 165, cx + head_radius + 4, cy - 40), 180, 360, fill=hair_color, width=14)
+                draw.ellipse((cx - head_radius - 22, cy - 120, cx - head_radius + 8, cy - 80), fill=hair_color)
+                draw.ellipse((cx + head_radius - 8, cy - 120, cx + head_radius + 22, cy - 80), fill=hair_color)
+            elif hair_style == "ponytail":
+                draw.arc((cx - head_radius - 4, cy - 165, cx + head_radius + 4, cy - 40), 180, 360, fill=hair_color, width=14)
+                draw.ellipse((cx - 10, cy - 100, cx + 10, cy - 40), fill=hair_color)
+            else:
+                draw.arc((cx - head_radius - 4, cy - 165, cx + head_radius + 4, cy - 40), 180, 360, fill=hair_color, width=14)
 
         # Eyes with movement.
-        draw.ellipse((cx - 28 + look_x, cy - 115, cx - 8 + look_x, cy - 115 + eye_height), fill=eye)
-        draw.ellipse((cx + 8 + look_x, cy - 115, cx + 28 + look_x, cy - 115 + eye_height), fill=eye)
+        eye_size = 12
+        if eye_style == "large":
+            eye_size = 16
+        elif eye_style == "almond":
+            eye_size = 10
+        elif eye_style == "sleepy":
+            eye_size = 11
+        left_eye_x = cx - 18 + look_x
+        right_eye_x = cx + 18 + look_x
+        eye_y = cy - 112
+        if eye_style == "almond":
+            draw.ellipse((left_eye_x - eye_size, eye_y - eye_size // 2, left_eye_x + eye_size, eye_y + eye_size // 2), fill=(255, 255, 255))
+            draw.ellipse((right_eye_x - eye_size, eye_y - eye_size // 2, right_eye_x + eye_size, eye_y + eye_size // 2), fill=(255, 255, 255))
+        else:
+            draw.ellipse((left_eye_x - eye_size, eye_y - eye_size, left_eye_x + eye_size, eye_y + eye_size), fill=(255, 255, 255))
+            draw.ellipse((right_eye_x - eye_size, eye_y - eye_size, right_eye_x + eye_size, eye_y + eye_size), fill=(255, 255, 255))
+        iris = eye_size - 3 if eye_style != "large" else eye_size - 4
+        if not blink:
+            draw.ellipse((left_eye_x - iris // 2, eye_y - iris // 2, left_eye_x + iris // 2, eye_y + iris // 2), fill=eye)
+            draw.ellipse((right_eye_x - iris // 2, eye_y - iris // 2, right_eye_x + iris // 2, eye_y + iris // 2), fill=eye)
+        if eye_style == "sleepy":
+            draw.line((left_eye_x - eye_size, eye_y - eye_size // 2, left_eye_x + eye_size, eye_y - eye_size // 2), fill=skin, width=4)
+            draw.line((right_eye_x - eye_size, eye_y - eye_size // 2, right_eye_x + eye_size, eye_y - eye_size // 2), fill=skin, width=4)
 
         # Eyebrows based on expression.
         if expression in ("sad",):
@@ -162,6 +245,19 @@ def render_scene_frames(
         else:
             mouth_height = int(4 + openness * 22)
             draw.ellipse((cx - 14, cy - 88, cx + 14, cy - 88 + mouth_height), fill=mouth_color)
+
+        # Accessory.
+        if accessory == "bow":
+            draw.ellipse((cx - 28, cy - 175, cx - 8, cy - 155), fill=accent_color)
+            draw.ellipse((cx + 8, cy - 175, cx + 28, cy - 155), fill=accent_color)
+        elif accessory == "hat":
+            draw.rectangle((cx - head_radius - 4, cy - 185, cx + head_radius + 4, cy - 155), fill=accent_color)
+        elif accessory == "glasses":
+            draw.ellipse((cx - 28, cy - 120, cx - 4, cy - 96), outline=accent_color, width=3)
+            draw.ellipse((cx + 4, cy - 120, cx + 28, cy - 96), outline=accent_color, width=3)
+            draw.line((cx - 4, cy - 108, cx + 4, cy - 108), fill=accent_color, width=3)
+        elif accessory == "ribbon":
+            draw.polygon([(cx, cy - 170), (cx - 18, cy - 150), (cx + 18, cy - 150)], fill=accent_color)
 
         # Arms.
         arm_y = cy - 10
@@ -192,6 +288,10 @@ def render_scene_frames(
         else:
             draw.line((cx - 20, cy + 90, cx - 35, cy + 160), fill=pants, width=14)
             draw.line((cx + 20, cy + 90, cx + 35, cy + 160), fill=pants, width=14)
+
+        # Shoes.
+        draw.ellipse((cx - 45, cy + 150, cx - 15, cy + 175), fill=shoe_color)
+        draw.ellipse((cx + 15, cy + 150, cx + 45, cy + 175), fill=shoe_color)
 
         # Text.
         draw.text((40, 40), title, fill=(255, 255, 255))

@@ -72,6 +72,10 @@ class CharacterLibrary {
     final id = await _uniqueId(desiredId, exclude: map['id'] as String?);
     final toSave = Map<String, dynamic>.from(map);
     toSave['id'] = id;
+    toSave['updatedAt'] = DateTime.now().toIso8601String();
+    if (!toSave.containsKey('createdAt') || toSave['createdAt'] == null) {
+      toSave['createdAt'] = DateTime.now().toIso8601String();
+    }
 
     // Regenerate the preview image so edits are reflected.
     final model = Character.fromJson(toSave);

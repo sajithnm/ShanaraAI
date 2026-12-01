@@ -11,6 +11,8 @@ import 'package:video_player/video_player.dart';
 
 import '../models/project_manifest.dart';
 import '../models/character.dart';
+import 'character_creation_screen.dart';
+import 'character_import_screen.dart';
 import '../services/project_store.dart';
 import '../services/character_library.dart';
 import '../services/scene_generator.dart';
@@ -372,6 +374,36 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
     }
   }
 
+  Future<void> _createCharacterForScene(int index) async {
+    final result = await Navigator.of(context).push<Character>(
+      MaterialPageRoute(builder: (_) => const CharacterCreationScreen()),
+    );
+    if (result == null) return;
+    await _load();
+    final project = _project;
+    if (project == null) return;
+    final scene = project.scenes[index] as Map<String, dynamic>;
+    scene['characterId'] = result.id;
+    scene['characterProfile'] = Map<String, dynamic>.from(result.toJson());
+    scene['character'] = result.name;
+    setState(() {});
+  }
+
+  Future<void> _importCharacterForScene(int index) async {
+    final result = await Navigator.of(context).push<Character>(
+      MaterialPageRoute(builder: (_) => const CharacterImportScreen()),
+    );
+    if (result == null) return;
+    await _load();
+    final project = _project;
+    if (project == null) return;
+    final scene = project.scenes[index] as Map<String, dynamic>;
+    scene['characterId'] = result.id;
+    scene['characterProfile'] = Map<String, dynamic>.from(result.toJson());
+    scene['character'] = result.name;
+    setState(() {});
+  }
+
   void _showError(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
@@ -519,6 +551,21 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
                         scene['character'] = char.name;
                         setState(() {});
                       },
+                    ),
+                    Row(
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: () => _createCharacterForScene(i),
+                          icon: const Icon(Icons.add),
+                          label: const Text('New'),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton.icon(
+                          onPressed: () => _importCharacterForScene(i),
+                          icon: const Icon(Icons.photo_library),
+                          label: const Text('Import'),
+                        ),
+                      ],
                     ),
                     TextFormField(
                       initialValue: _sceneField(i, 'background'),
