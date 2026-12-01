@@ -99,10 +99,16 @@ def _collect_scene_audio(scene, assets, asset_root, temp, index):
             pass
 
     # Optional procedural ambient music (free, local) mixed at low level.
-    if True:
+    music_volume = 1.0
+    if isinstance(scene, dict):
+        try:
+            music_volume = float(scene.get("musicVolume", 1.0))
+        except (TypeError, ValueError):
+            music_volume = 1.0
+    if music_volume > 0:
         music_path = temp / f"music_{index}.wav"
         try:
-            generate_ambient_music(duration, music_path)
+            generate_ambient_music(duration, music_path, volume=music_volume)
             audio_files.append(music_path)
         except Exception:
             pass
@@ -113,6 +119,25 @@ def _collect_scene_audio(scene, assets, asset_root, temp, index):
 def _voice_for_scene(scene):
     if not isinstance(scene, dict):
         return "en", 150
+    if isinstance(scene.get("voiceProfile"), dict):
+        profile = scene["voiceProfile"]
+        voice = profile.get("voice")
+        speed = profile.get("speed")
+        if isinstance(voice, str) and voice.strip():
+            lowered = voice.strip().lower()
+            if lowered == "character":
+                pass
+            elif lowered == "narrator":
+                return "en", int(speed) if isinstance(speed, (int, float, str)) and str(speed).isdigit() else 150
+            elif lowered == "child":
+                return "en+f3", 185
+            elif lowered == "lady":
+                return "en+f2", 165
+            else:
+                try:
+                    return voice, int(speed) if speed is not None else 175
+                except (TypeError, ValueError):
+                    return voice, 175
     if scene.get("isNarration"):
         return "en", 150
     character = scene.get("characterProfile")
@@ -137,13 +162,14 @@ def _voice_for_scene(scene):
     return "en", 175
 
 
-def generate_ambient_music(duration, output_path):
+def generate_ambient_music(duration, output_path, volume=1.0):
     import math, struct, wave
 
     output = Path(output_path)
     output.parent.mkdir(parents=True, exist_ok=True)
     frame_rate = 22050
     frame_count = max(1, int(duration * frame_rate))
+    amplitude = max(0.0, min(1.0, float(volume))) * 0.08
     with wave.open(str(output), "wb") as wav:
         wav.setnchannels(1)
         wav.setsampwidth(2)
@@ -151,7 +177,7 @@ def generate_ambient_music(duration, output_path):
         for i in range(frame_count):
             t = i / frame_rate
             # Simple quiet ambient chord.
-            value = 0.08 * (
+            value = amplitude * (
                 math.sin(2 * math.pi * 220 * t)
                 + 0.5 * math.sin(2 * math.pi * 330 * t)
                 + 0.25 * math.sin(2 * math.pi * 440 * t)

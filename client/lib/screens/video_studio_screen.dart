@@ -46,6 +46,9 @@ class _VideoStudioScreenState extends State<VideoStudioScreen> {
   final TextEditingController _dialogueController = TextEditingController();
   final TextEditingController _durationController = TextEditingController();
   final TextEditingController _backgroundController = TextEditingController();
+  String _voiceProfile = 'character';
+  double _musicVolume = 1.0;
+  bool _subtitlesEnabled = true;
 
   @override
   void initState() {
@@ -158,6 +161,10 @@ class _VideoStudioScreenState extends State<VideoStudioScreen> {
     _dialogueController.text = (scene['dialogue'] as String?) ?? '';
     _durationController.text = (scene['durationMs'] ?? 5000).toString();
     _backgroundController.text = (scene['backgroundPrompt'] as String?) ?? '';
+    final vp = scene['voiceProfile'];
+    _voiceProfile = vp is Map ? (vp['voice']?.toString() ?? 'character') : 'character';
+    _musicVolume = (scene['musicVolume'] as num?)?.toDouble() ?? 1.0;
+    _subtitlesEnabled = scene['subtitlesEnabled'] as bool? ?? true;
     setState(() {});
   }
 
@@ -178,6 +185,9 @@ class _VideoStudioScreenState extends State<VideoStudioScreen> {
       if (duration != null && duration > 0) scene['durationMs'] = duration;
       scene['backgroundPrompt'] = _backgroundController.text;
       scene['background'] = _backgroundController.text;
+      scene['voiceProfile'] = <String, dynamic>{'voice': _voiceProfile, 'speed': 175};
+      scene['musicVolume'] = _musicVolume;
+      scene['subtitlesEnabled'] = _subtitlesEnabled;
       final textTracks = scene['textTracks'];
       if (textTracks is List && textTracks.isNotEmpty && textTracks.first is Map) {
         (textTracks.first as Map<String, dynamic>)['text'] = _dialogueController.text;
@@ -428,6 +438,33 @@ class _VideoStudioScreenState extends State<VideoStudioScreen> {
             TextField(controller: _durationController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Duration (ms)'), onChanged: (_) => _scheduleAutosave()),
             const SizedBox(height: 8),
             TextField(controller: _backgroundController, decoration: const InputDecoration(labelText: 'Background prompt'), onChanged: (_) => _scheduleAutosave()),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              initialValue: _voiceProfile,
+              decoration: const InputDecoration(labelText: 'Voice profile'),
+              items: const <String>['character', 'narrator', 'child', 'lady']
+                  .map((v) => DropdownMenuItem(value: v, child: Text(v)))
+                  .toList(),
+              onChanged: (v) {
+                if (v == null) return;
+                setState(() => _voiceProfile = v);
+                _scheduleAutosave();
+              },
+            ),
+            const SizedBox(height: 8),
+            Text('Music volume: ${_musicVolume.toStringAsFixed(2)}'),
+            Slider(value: _musicVolume, min: 0.0, max: 1.0, onChanged: (v) {
+              setState(() => _musicVolume = v);
+              _scheduleAutosave();
+            }),
+            CheckboxListTile(
+              value: _subtitlesEnabled,
+              title: const Text('Subtitles enabled'),
+              onChanged: (v) {
+                setState(() => _subtitlesEnabled = v ?? true);
+                _scheduleAutosave();
+              },
+            ),
           ],
         ],
       ),

@@ -295,7 +295,7 @@ def render_scene_frames(
 
         # Text.
         draw.text((40, 40), title, fill=(255, 255, 255))
-        if dialogue:
+        if dialogue and scene.get("subtitlesEnabled", True):
             draw.text((40, height - 80), dialogue[:120], fill=(250, 204, 21))
 
         frame_path = output_dir / f"frame_{frame_index:04d}.png"
