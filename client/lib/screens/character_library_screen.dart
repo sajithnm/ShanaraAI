@@ -104,11 +104,54 @@ class _CharacterLibraryScreenState extends State<CharacterLibraryScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Exported to $path')));
   }
 
-  Widget _preview(Character character) {
-    if (character.imported && character.imagePath != null && File(character.imagePath!).existsSync()) {
-      return Image.file(File(character.imagePath!), fit: BoxFit.contain);
+  Widget _preview(Character character, {double size = 120}) {
+    final previewPath = character.previewPath;
+    if (previewPath != null && previewPath.isNotEmpty && File(previewPath).existsSync()) {
+      return Image.file(
+        File(previewPath),
+        fit: BoxFit.contain,
+        errorBuilder: (context, error, stackTrace) => CharacterPreview(character: character, size: size),
+      );
     }
-    return CharacterPreview(character: character, size: 120);
+    if (character.imported && character.imagePath != null && File(character.imagePath!).existsSync()) {
+      return Image.file(
+        File(character.imagePath!),
+        fit: BoxFit.contain,
+        errorBuilder: (context, error, stackTrace) => const Icon(Icons.broken_image),
+      );
+    }
+    return CharacterPreview(character: character, size: size);
+  }
+
+  Future<void> _showDetails(Character character) async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(character.name),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(height: 180, child: _preview(character, size: 180)),
+              const SizedBox(height: 8),
+              Text('Type: ${character.type}'),
+              Text('Style: ${character.style}'),
+              Text('Hair: ${character.hairStyle}'),
+              Text('Face: ${character.faceShape}'),
+              Text('Clothing: ${character.clothingStyle}'),
+              Text('Skin: ${character.skinColor}'),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+          FilledButton(onPressed: () {
+            Navigator.pop(context);
+            _editCharacter(character);
+          }, child: const Text('Edit')),
+        ],
+      ),
+    );
   }
 
   @override
@@ -173,24 +216,27 @@ class _CharacterLibraryScreenState extends State<CharacterLibraryScreen> {
                           itemCount: _filtered.length,
                           itemBuilder: (context, index) {
                             final character = _filtered[index];
-                            return Card(
-                              child: Padding(
-                                padding: const EdgeInsets.all(8),
-                                child: Column(
-                                  children: [
-                                    Expanded(child: _preview(character)),
-                                    Text(character.name, style: Theme.of(context).textTheme.titleSmall, overflow: TextOverflow.ellipsis),
-                                    Text(character.type, style: Theme.of(context).textTheme.bodySmall),
-                                    Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        IconButton(icon: const Icon(Icons.edit), onPressed: () => _editCharacter(character)),
-                                        IconButton(icon: const Icon(Icons.copy), onPressed: () => _duplicateCharacter(character)),
-                                        IconButton(icon: const Icon(Icons.download), onPressed: () => _exportCharacter(character)),
-                                        IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => _deleteCharacter(character)),
-                                      ],
-                                    ),
-                                  ],
+                            return GestureDetector(
+                              onTap: () => _showDetails(character),
+                              child: Card(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(8),
+                                  child: Column(
+                                    children: [
+                                      Expanded(child: _preview(character)),
+                                      Text(character.name, style: Theme.of(context).textTheme.titleSmall, overflow: TextOverflow.ellipsis),
+                                      Text(character.type, style: Theme.of(context).textTheme.bodySmall),
+                                      Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          IconButton(icon: const Icon(Icons.edit), onPressed: () => _editCharacter(character)),
+                                          IconButton(icon: const Icon(Icons.copy), onPressed: () => _duplicateCharacter(character)),
+                                          IconButton(icon: const Icon(Icons.download), onPressed: () => _exportCharacter(character)),
+                                          IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => _deleteCharacter(character)),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             );
