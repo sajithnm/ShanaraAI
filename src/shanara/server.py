@@ -26,6 +26,35 @@ class RenderRequestHandler(BaseHTTPRequestHandler):
         if self.path == "/health":
             self._send_json(HTTPStatus.OK, {"status": "ok"})
             return
+        if self.path.startswith("/thumbnails/"):
+            parts = self.path.split("/", 3)
+            if len(parts) < 4:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
+                return
+            project_id = parts[2]
+            filename = parts[3]
+            from .projects import _safe_project_id
+
+            try:
+                _safe_project_id(project_id)
+            except Exception:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "invalid project id"})
+                return
+            path = Path("render_cache") / project_id / filename
+            if not path.is_file():
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "thumbnail not found"})
+                return
+            data = path.read_bytes()
+            content_type = "image/png" if filename.endswith(".png") else "application/octet-stream"
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            try:
+                self.wfile.write(data)
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                pass
+            return
         if self.path == "/backgrounds":
             self._send_json(HTTPStatus.OK, {"backgrounds": BACKGROUND_STORE.list_ids()})
             return
@@ -83,6 +112,11 @@ class RenderRequestHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": "invalid JSON"})
             return
 
+        force_scene_ids = manifest.pop("regenerateSceneIds", None)
+        if not isinstance(force_scene_ids, list):
+            force_scene_ids = []
+        force_scene_ids = [str(item) for item in force_scene_ids if str(item).strip()]
+
         errors = validate_manifest(manifest)
         if errors:
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": "invalid manifest", "details": errors})
@@ -101,7 +135,14 @@ class RenderRequestHandler(BaseHTTPRequestHandler):
         try:
             with tempfile.TemporaryDirectory(prefix="shanara-job-") as temp_dir:
                 output = Path(temp_dir) / "output.mp4"
-                render_manifest_to_mp4(manifest, output, is_cancelled=client_disconnected)
+                render_manifest_to_mp4(
+                    manifest,
+                    output,
+                    is_cancelled=client_disconnected,
+                    cache_root=Path("render_cache"),
+                    force_scene_ids=set(force_scene_ids),
+                    project_id=manifest.get("projectId"),
+                )
                 data = output.read_bytes()
         except RenderError as error:
             self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(error)})

@@ -7,7 +7,9 @@ is expected to run on an optional local PC worker.
 
 from __future__ import annotations
 
+import hashlib
 import json
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -218,7 +220,15 @@ def _render_segment_ffmpeg(temp, index, scene, width, height, fps, duration, tex
     return segment
 
 
-def render_manifest_to_mp4(manifest, output_path, asset_root=None, is_cancelled=None):
+def render_manifest_to_mp4(
+    manifest,
+    output_path,
+    asset_root=None,
+    is_cancelled=None,
+    cache_root=None,
+    force_scene_ids=None,
+    project_id=None,
+):
     if not isinstance(manifest, dict):
         raise RenderError("manifest must be a JSON object")
     scenes = manifest.get("scenes")
@@ -235,6 +245,13 @@ def render_manifest_to_mp4(manifest, output_path, asset_root=None, is_cancelled=
 
     assets = {a.get("id"): a for a in manifest.get("assets", []) if isinstance(a, dict)}
 
+    if cache_root is None:
+        cache_root = Path("render_cache")
+    cache_dir = (Path(cache_root) / str(project_id or manifest.get("projectId") or "default")).resolve()
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    force_ids = set(force_scene_ids or [])
+    thumbnail_entries = []
+
     with tempfile.TemporaryDirectory(prefix="shanara-render-") as temp_dir:
         temp = Path(temp_dir)
         segment_paths = []
@@ -249,6 +266,25 @@ def render_manifest_to_mp4(manifest, output_path, asset_root=None, is_cancelled=
             if not isinstance(duration_ms, int) or duration_ms <= 0:
                 duration_ms = 5000
             duration = duration_ms / 1000.0
+
+            scene_id = scene.get("id") if isinstance(scene, dict) else None
+            scene_cache_key = hashlib.sha256(
+                (json.dumps(scene, sort_keys=True, default=str) + f"|{width}|{height}|{fps}").encode("utf-8")
+            ).hexdigest()[:24]
+            cached_segment = cache_dir / f"scene_{index}_{scene_cache_key}.mp4"
+            cached_thumbnail = cache_dir / f"scene_{index}_{scene_cache_key}.png"
+            forced = scene_id in force_ids
+            if forced:
+                cached_segment.unlink(missing_ok=True)
+                cached_thumbnail.unlink(missing_ok=True)
+
+            if cached_segment.is_file() and not forced:
+                segment_paths.append(cached_segment)
+                scene_audio = temp / f"scene_audio_{index}.wav"
+                _mix_scene_audio([], duration, scene_audio)
+                scene_audio_paths.append(scene_audio)
+                thumbnail_entries.append({"sceneId": scene_id, "file": cached_thumbnail.name if cached_thumbnail.is_file() else None})
+                continue
 
             audio_files, dialogue = _collect_scene_audio(scene, assets, root, temp, index)
 
@@ -317,11 +353,27 @@ def render_manifest_to_mp4(manifest, output_path, asset_root=None, is_cancelled=
                 "-t", f"{duration:.3f}",
                 str(segment),
             ])
-            segment_paths.append(segment)
+            try:
+                shutil.copyfile(segment, cached_segment)
+            except Exception:
+                pass
+            first_frame = scene_dir / "frame_0000.png"
+            if first_frame.is_file():
+                try:
+                    shutil.copyfile(first_frame, cached_thumbnail)
+                except Exception:
+                    pass
+            segment_paths.append(cached_segment if cached_segment.is_file() else segment)
+            thumbnail_entries.append({"sceneId": scene_id, "file": cached_thumbnail.name if cached_thumbnail.is_file() else None})
 
             scene_audio = temp / f"scene_audio_{index}.wav"
             _mix_scene_audio(audio_files, duration, scene_audio)
             scene_audio_paths.append(scene_audio)
+
+        try:
+            (cache_dir / "thumbnails.json").write_text(json.dumps(thumbnail_entries), encoding="utf-8")
+        except Exception:
+            pass
 
         concat_list = temp / "concat.txt"
         concat_list.write_text(

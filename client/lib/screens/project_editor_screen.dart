@@ -13,6 +13,7 @@ import '../models/project_manifest.dart';
 import '../models/character.dart';
 import 'character_creation_screen.dart';
 import 'character_import_screen.dart';
+import 'video_studio_screen.dart';
 import '../services/project_store.dart';
 import '../services/character_library.dart';
 import '../services/share_service.dart';
@@ -437,6 +438,12 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
         title: Text(project.title),
         actions: [
           IconButton(icon: const Icon(Icons.save), onPressed: _save),
+          IconButton(
+            icon: const Icon(Icons.movie_creation),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => VideoStudioScreen(projectId: widget.projectId)),
+            ),
+          ),
         ],
       ),
       body: ListView(
