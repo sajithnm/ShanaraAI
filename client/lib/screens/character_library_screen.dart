@@ -1,7 +1,9 @@
-
 import 'package:material_ui/material_ui.dart';
 
+import '../models/character.dart';
 import '../services/character_library.dart';
+import '../widgets/character_preview.dart';
+import 'character_creation_screen.dart';
 
 class CharacterLibraryScreen extends StatefulWidget {
   const CharacterLibraryScreen({super.key});
@@ -11,7 +13,7 @@ class CharacterLibraryScreen extends StatefulWidget {
 }
 
 class _CharacterLibraryScreenState extends State<CharacterLibraryScreen> {
-  List<Map<String, dynamic>> _characters = [];
+  List<Character> _characters = [];
   bool _loading = true;
 
   @override
@@ -24,67 +26,51 @@ class _CharacterLibraryScreenState extends State<CharacterLibraryScreen> {
     final characters = await CharacterLibrary.list();
     if (!mounted) return;
     setState(() {
-      _characters = characters;
+      _characters = characters.map(Character.fromJson).toList();
       _loading = false;
     });
   }
 
   Future<void> _createCharacter() async {
-    final nameController = TextEditingController();
-    final skinController = TextEditingController(text: '#fde68a');
-    final shirtController = TextEditingController(text: '#6366f1');
-    final pantsController = TextEditingController(text: '#1e40af');
-    final result = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('New character'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: nameController, decoration: const InputDecoration(labelText: 'Name')),
-              TextField(controller: skinController, decoration: const InputDecoration(labelText: 'Skin color')),
-              TextField(controller: shirtController, decoration: const InputDecoration(labelText: 'Shirt color')),
-              TextField(controller: pantsController, decoration: const InputDecoration(labelText: 'Pants color')),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () {
-              final name = nameController.text.trim();
-              if (name.isEmpty) return;
-              final id = name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
-              Navigator.pop(context, <String, dynamic>{
-                'id': id.isEmpty ? 'character-${DateTime.now().millisecondsSinceEpoch}' : id,
-                'name': name,
-                'skinColor': skinController.text.trim(),
-                'shirtColor': shirtController.text.trim(),
-                'pantsColor': pantsController.text.trim(),
-                'eyeColor': '#111827',
-                'mouthColor': '#7f1d1d',
-              });
-            },
-            child: const Text('Create'),
-          ),
-        ],
-      ),
+    final result = await Navigator.of(context).push<Character>(
+      MaterialPageRoute(builder: (_) => const CharacterCreationScreen()),
     );
-    if (result == null) return;
-    await CharacterLibrary.save(result);
+    if (result != null) await _load();
+  }
+
+  Future<void> _editCharacter(Character character) async {
+    final result = await Navigator.of(context).push<Character>(
+      MaterialPageRoute(builder: (_) => CharacterCreationScreen(characterId: character.id)),
+    );
+    if (result != null) await _load();
+  }
+
+  Future<void> _duplicateCharacter(Character character) async {
+    await CharacterLibrary.duplicate(character);
     await _load();
   }
 
-  Future<void> _delete(Map<String, dynamic> character) async {
-    await CharacterLibrary.delete(character['id'] as String);
+  Future<void> _deleteCharacter(Character character) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete character'),
+        content: Text('Delete "${character.name}"? This cannot be undone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await CharacterLibrary.delete(character.id);
     await _load();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Character Library')),
+      appBar: AppBar(title: const Text('Character Studio')),
       floatingActionButton: FloatingActionButton(
         onPressed: _createCharacter,
         child: const Icon(Icons.add),
@@ -93,16 +79,35 @@ class _CharacterLibraryScreenState extends State<CharacterLibraryScreen> {
           ? const Center(child: CircularProgressIndicator())
           : _characters.isEmpty
               ? const Center(child: Text('No characters yet. Create one to begin.'))
-              : ListView.builder(
+              : GridView.builder(
+                  padding: const EdgeInsets.all(12),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    childAspectRatio: 0.78,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                  ),
                   itemCount: _characters.length,
                   itemBuilder: (context, index) {
                     final character = _characters[index];
-                    return ListTile(
-                      title: Text(character['name'] as String? ?? 'Unnamed'),
-                      subtitle: Text(character['id'] as String? ?? ''),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () => _delete(character),
+                    return Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Column(
+                          children: [
+                            Expanded(child: CharacterPreview(character: character, size: 120)),
+                            Text(character.name, style: Theme.of(context).textTheme.titleSmall, overflow: TextOverflow.ellipsis),
+                            Text(character.type, style: Theme.of(context).textTheme.bodySmall),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                IconButton(icon: const Icon(Icons.edit), onPressed: () => _editCharacter(character)),
+                                IconButton(icon: const Icon(Icons.copy), onPressed: () => _duplicateCharacter(character)),
+                                IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => _deleteCharacter(character)),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     );
                   },

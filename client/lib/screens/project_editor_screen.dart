@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 
 import '../models/project_manifest.dart';
+import '../models/character.dart';
 import '../services/project_store.dart';
 import '../services/character_library.dart';
 import '../services/scene_generator.dart';
@@ -26,7 +27,7 @@ class ProjectEditorScreen extends StatefulWidget {
 class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
   final ProjectStore _store = ProjectStore();
   ProjectManifest? _project;
-  List<Map<String, dynamic>> _characters = [];
+  List<Character> _characters = [];
   bool _loading = true;
   String? _error;
   final TextEditingController _titleController = TextEditingController();
@@ -63,7 +64,8 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
     });
     try {
       final project = await _store.loadProject(widget.projectId);
-      final characters = await CharacterLibrary.list();
+      final characterMaps = await CharacterLibrary.list();
+      final characters = characterMaps.map(Character.fromJson).toList();
       _titleController.text = project.title;
       _storyController.text = (project.data['story'] as String?) ?? '';
       if (!mounted) return;
@@ -502,8 +504,8 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
                       decoration: const InputDecoration(labelText: 'Character'),
                       items: _characters
                           .map((c) => DropdownMenuItem<String>(
-                                value: c['id'] as String,
-                                child: Text(c['name'] as String? ?? c['id'] as String),
+                                value: c.id,
+                                child: Text(c.name),
                               ))
                           .toList(),
                       onChanged: (value) {
@@ -512,9 +514,9 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
                         if (project == null) return;
                         final scene = project.scenes[i] as Map<String, dynamic>;
                         scene['characterId'] = value;
-                        final char = _characters.firstWhere((c) => c['id'] == value, orElse: () => <String, dynamic>{});
-                        scene['characterProfile'] = Map<String, dynamic>.from(char);
-                        scene['character'] = char['name'] ?? value;
+                        final char = _characters.firstWhere((c) => c.id == value, orElse: () => Character(id: value, name: value));
+                        scene['characterProfile'] = Map<String, dynamic>.from(char.toJson());
+                        scene['character'] = char.name;
                         setState(() {});
                       },
                     ),
